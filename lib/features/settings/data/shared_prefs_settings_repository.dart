@@ -17,6 +17,12 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
 
   final PreferencesStore _prefs;
 
+  /// Keys a server pins to its own values (the data folder, the executable,
+  /// and the existing-node mode).
+  static const executablePathKey = _kExecutable;
+  static const dataDirKey = _kDataDir;
+  static const useExistingNodeKey = _kExistingNode;
+
   static const _kOnboarding = 'settings.onboardingComplete';
   static const _kExecutable = 'settings.executablePath';
   static const _kNetwork = 'settings.network';

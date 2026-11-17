@@ -20,6 +20,8 @@ dependencies:
   fpdart: ^1.2.0
   equatable: ^3.0.0
   http: ^1.6.0
+  # WebSockets to the app's server in the web build (Electrum, node events).
+  web_socket_channel: ^3.0.3
   shared_preferences: ^2.5.5
   file_selector: ^1.1.0
   bitcoin_base: 7.3.0

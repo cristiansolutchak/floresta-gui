@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// code can run in a headless server as well as in the app.
 ///
 /// Engine files, by convention:
-/// - everything under `lib/core`, `lib/features/*/domain` and
-///   `lib/features/*/data`;
+/// - everything under `lib/core`, `lib/server`, `lib/features/*/domain`
+///   and `lib/features/*/data`;
 /// - in `lib/features/*/presentation`, files named `*_controller.dart`,
 ///   `*_provider.dart` or `*_providers.dart`.
 ///
@@ -29,7 +29,9 @@ void main() {
 
     bool isEngine(String path) {
       if (path == adapter) return false;
-      if (path.startsWith('lib/core/')) return true;
+      if (path.startsWith('lib/core/') || path.startsWith('lib/server/')) {
+        return true;
+      }
       final parts = path.split('/');
       if (parts.length < 4 || parts[1] != 'features') return false;
       return switch (parts[3]) {
