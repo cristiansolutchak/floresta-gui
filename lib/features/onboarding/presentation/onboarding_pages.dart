@@ -21,11 +21,15 @@ import '../../settings/presentation/settings_controller.dart';
 import '../../settings/presentation/sync_method_labels.dart';
 import 'wizard_widgets.dart';
 
-class WelcomePage extends StatelessWidget {
+class WelcomePage extends ConsumerWidget {
   const WelcomePage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // On a home server the node comes with the app; nothing is installed.
+    final installs = ref.watch(
+      platformCapabilitiesProvider.select((c) => c.canInstallFlorestad),
+    );
     final colors = context.colors;
     final accent = Theme.of(context).colorScheme.primary;
     Widget point(IconData icon, String title, String body) => Padding(
@@ -59,9 +63,11 @@ class WelcomePage extends StatelessWidget {
 
     return WizardFrame(
       title: 'Welcome to Floresta',
-      subtitle:
-          'Run your own Bitcoin node in a few clicks. This app installs '
-          'Floresta, sets it up and keeps it running, with no terminal.',
+      subtitle: installs
+          ? 'Run your own Bitcoin node in a few clicks. This app installs '
+                'Floresta, sets it up and keeps it running, with no terminal.'
+          : 'Run your own Bitcoin node in a few clicks. Floresta comes with '
+                'this app: choose how it runs, and it keeps running.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -92,12 +98,14 @@ class WelcomePage extends StatelessWidget {
               child: const Text('Get started'),
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            'Nothing is downloaded until you choose to install.',
-            textAlign: TextAlign.center,
-            style: context.text.bodySmall?.copyWith(color: colors.muted),
-          ),
+          if (installs) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Nothing is downloaded until you choose to install.',
+              textAlign: TextAlign.center,
+              style: context.text.bodySmall?.copyWith(color: colors.muted),
+            ),
+          ],
         ],
       ),
     );

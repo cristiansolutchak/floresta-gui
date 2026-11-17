@@ -3,6 +3,7 @@ import 'package:floresta_desktop/app/licenses.dart';
 import 'package:floresta_desktop/core/build_flavor.dart';
 import 'package:floresta_desktop/core/errors/failure.dart';
 import 'package:floresta_desktop/core/logging/log_buffer.dart';
+import 'package:floresta_desktop/core/platform/capabilities.dart';
 import 'package:floresta_desktop/core/platform/host_platform.dart';
 import 'package:floresta_desktop/core/providers.dart';
 import 'package:floresta_desktop/core/storage/shared_preferences_store.dart';
@@ -172,6 +173,25 @@ class _Harness {
 }
 
 void main() {
+  testWidgets('a server build offers no install step', (tester) async {
+    final h = _Harness()
+      ..extra.add(
+        platformCapabilitiesProvider.overrideWithValue(
+          const PlatformCapabilities(localNode: false),
+        ),
+      );
+    await h.pump(tester, onboarded: false);
+    expect(find.textContaining('Floresta comes with this app'), findsOne);
+    expect(find.textContaining('This app installs'), findsNothing);
+    expect(find.textContaining('Nothing is downloaded'), findsNothing);
+
+    // Get started skips the install step.
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose a network'), findsOneWidget);
+    expect(find.text('Get Floresta'), findsNothing);
+  });
+
   testWidgets('first launch shows onboarding', (tester) async {
     await _Harness().pump(tester, onboarded: false);
     expect(find.text('Welcome to Floresta'), findsOneWidget);
