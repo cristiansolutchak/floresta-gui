@@ -37,6 +37,10 @@ Rules the code follows:
   - `core` imports no feature;
   - a feature uses another feature's domain or providers, never its data classes.
 - **Pure logic goes in `domain`** as plain functions, with unit tests. There are no pass-through use-case classes.
+- **The engine stays free of Flutter**, so it can also run headless (the planned Umbrel version):
+  - this covers `domain`, `data`, `core` and the `*_controller.dart` / `*_provider(s).dart` files in `presentation`;
+  - they import `package:riverpod`, not `flutter_riverpod`, and store settings through `PreferencesStore`, not `SharedPreferences`;
+  - `test/architecture/headless_engine_test.dart` fails, showing the import chain, if Flutter creeps in.
 
 ## Things that need extra care
 

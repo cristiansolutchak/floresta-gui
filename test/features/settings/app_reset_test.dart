@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:floresta_desktop/core/errors/failure.dart';
 import 'package:floresta_desktop/core/platform/app_paths.dart';
+import 'package:floresta_desktop/core/storage/shared_preferences_store.dart';
 import 'package:floresta_desktop/features/settings/data/app_reset_service.dart';
 import 'package:floresta_desktop/features/settings/domain/app_reset.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -60,7 +61,7 @@ void main() {
   group('AppResetService (real files)', () {
     late Directory temp;
     late AppPaths paths;
-    late SharedPreferences prefs;
+    late SharedPreferencesStore prefs;
     late AppResetService service;
 
     setUp(() async {
@@ -73,7 +74,7 @@ void main() {
         'ui.sidebarCompact': true,
         'other.app.key': 'kept',
       });
-      prefs = await SharedPreferences.getInstance();
+      prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
       service = AppResetService(prefs: prefs, paths: paths);
     });
     tearDown(() => temp.deleteSync(recursive: true));

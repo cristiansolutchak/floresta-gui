@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
@@ -113,11 +113,11 @@ final walletLabelsProvider =
 
 class WalletLabelsController extends Notifier<Map<String, WalletLabel>> {
   WalletLabelStore get _store =>
-      WalletLabelStore(ref.read(sharedPreferencesProvider));
+      WalletLabelStore(ref.read(preferencesStoreProvider));
 
   @override
   Map<String, WalletLabel> build() =>
-      WalletLabelStore(ref.watch(sharedPreferencesProvider)).read();
+      WalletLabelStore(ref.watch(preferencesStoreProvider)).read();
 
   Future<void> _set(String id, WalletLabel label) async {
     state = {...state, id: label};

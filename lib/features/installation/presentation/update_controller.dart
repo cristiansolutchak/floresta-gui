@@ -2,9 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:equatable/equatable.dart';
-import 'package:flutter/foundation.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../../../core/app_version.dart';
 import '../../../core/build_flavor.dart';
@@ -124,6 +123,9 @@ class UpdateCenter extends Equatable {
 }
 
 /// The app updater for this build, or null without a release source.
+/// Same as Flutter's `kReleaseMode`, without depending on Flutter.
+const _releaseBuild = bool.fromEnvironment('dart.vm.product');
+
 final appUpdaterProvider = Provider<AppUpdater?>((ref) {
   final source = ref.watch(releaseSourceProvider);
   if (source == null) return null;
@@ -135,7 +137,7 @@ final appUpdaterProvider = Provider<AppUpdater?>((ref) {
 });
 
 final updatePreferencesStoreProvider = Provider<UpdatePreferencesStore>(
-  (ref) => UpdatePreferencesStore(ref.watch(sharedPreferencesProvider)),
+  (ref) => UpdatePreferencesStore(ref.watch(preferencesStoreProvider)),
 );
 
 /// How this copy of the app can be updated.
@@ -145,7 +147,7 @@ final appInstallKindProvider = Provider<AppInstallKind>((ref) {
     os: platform.os,
     resolvedExecutable: Platform.resolvedExecutable,
     isWritable: _isWritable,
-    releaseBuild: kReleaseMode,
+    releaseBuild: _releaseBuild,
     updatesEnabled:
         ref.watch(buildFlavorProvider) == BuildFlavor.production ||
         (ref
@@ -171,7 +173,7 @@ bool _isWritable(String folder) {
 
 /// Whether this build looks for app updates: release builds only, since a
 /// debug run (`flutter run`) is updated from source. Overridden in tests.
-final appUpdateChecksProvider = Provider<bool>((ref) => kReleaseMode);
+final appUpdateChecksProvider = Provider<bool>((ref) => _releaseBuild);
 
 /// Ends the process after an update is armed. Overridden in tests.
 final appExitProvider = Provider<void Function()>(

@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod/riverpod.dart';
 
 /// Production builds are the default. Development builds are made with
 /// `--dart-define=FLORESTA_FLAVOR=development`.

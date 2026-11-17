@@ -4,6 +4,7 @@ import 'package:floresta_desktop/core/errors/failure.dart';
 import 'package:floresta_desktop/core/platform/app_paths.dart';
 import 'package:floresta_desktop/core/platform/host_platform.dart';
 import 'package:floresta_desktop/core/providers.dart';
+import 'package:floresta_desktop/core/storage/shared_preferences_store.dart';
 import 'package:floresta_desktop/features/installation/data/app_updater.dart';
 import 'package:floresta_desktop/features/installation/data/artifact_downloader.dart';
 import 'package:floresta_desktop/features/installation/data/release_source.dart';
@@ -96,11 +97,11 @@ void main() {
 
   Future<void> pump(WidgetTester tester, {bool auto = false}) async {
     SharedPreferences.setMockInitialValues({'updates.autoInstall': auto});
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     updater = _FakeUpdater()..offer = _offer();
     container = ProviderContainer(
       overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
+        preferencesStoreProvider.overrideWithValue(prefs),
         appUpdaterProvider.overrideWithValue(updater),
         installerProvider.overrideWithValue(null),
         appInstallKindProvider.overrideWithValue(_kind),
@@ -135,7 +136,7 @@ void main() {
     await tester.tap(find.text('Later'));
     await tester.pump();
     expect(find.text('An update is available'), findsNothing);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getInt('updates.postponedUntil'), isNotNull);
     await done(tester);
   });

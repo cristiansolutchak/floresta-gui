@@ -1,4 +1,4 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/storage/preferences_store.dart';
 
 import '../domain/app_update.dart';
 
@@ -6,7 +6,7 @@ import '../domain/app_update.dart';
 class UpdatePreferencesStore {
   UpdatePreferencesStore(this._prefs);
 
-  final SharedPreferences _prefs;
+  final PreferencesStore _prefs;
 
   static const _kAuto = 'updates.autoInstall';
   static const _kPostponed = 'updates.postponedUntil';

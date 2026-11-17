@@ -18,6 +18,7 @@ import 'dart:ui' as ui;
 
 import 'package:floresta_desktop/app/app.dart';
 import 'package:floresta_desktop/core/providers.dart';
+import 'package:floresta_desktop/core/storage/shared_preferences_store.dart';
 import 'package:floresta_desktop/features/node/domain/node_status.dart';
 import 'package:floresta_desktop/features/node/presentation/node_controller.dart';
 import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
@@ -75,11 +76,13 @@ void main() {
         'settings.executablePath': _exe,
         'settings.dataDir': '${temp.path}/data',
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
+            preferencesStoreProvider.overrideWithValue(prefs),
             environmentProvider.overrideWithValue({
               'HOME': '${temp.path}/home',
               'PATH': '/usr/bin:/bin',

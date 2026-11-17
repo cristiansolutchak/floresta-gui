@@ -1,6 +1,6 @@
-import 'dart:ffi' show Abi;
-
 import 'package:equatable/equatable.dart';
+
+import 'host_platform_stub.dart' if (dart.library.ffi) 'host_platform_abi.dart';
 
 enum HostOs {
   macos('macOS'),
@@ -41,23 +41,9 @@ enum UpstreamSupport {
 class HostPlatform extends Equatable {
   const HostPlatform(this.os, this.arch);
 
-  /// Derives the platform from the running Dart ABI.
-  ///
-  /// `Abi.current()` reports the architecture the app was compiled for, which
-  /// on Apple Silicon under Rosetta is x64. That is the right answer here: it
-  /// is the architecture a `florestad` binary must match to be spawned
-  /// without translation surprises.
-  factory HostPlatform.fromAbi(Abi abi) => switch (abi) {
-    Abi.macosArm64 => const HostPlatform(HostOs.macos, CpuArch.arm64),
-    Abi.macosX64 => const HostPlatform(HostOs.macos, CpuArch.x64),
-    Abi.linuxArm64 => const HostPlatform(HostOs.linux, CpuArch.arm64),
-    Abi.linuxX64 => const HostPlatform(HostOs.linux, CpuArch.x64),
-    Abi.windowsArm64 => const HostPlatform(HostOs.windows, CpuArch.arm64),
-    Abi.windowsX64 => const HostPlatform(HostOs.windows, CpuArch.x64),
-    _ => const HostPlatform(HostOs.other, CpuArch.other),
-  };
-
-  factory HostPlatform.current() => HostPlatform.fromAbi(Abi.current());
+  /// The platform this app runs on: from the Dart ABI on desktop
+  /// (`host_platform_abi.dart`), unknown in a browser.
+  factory HostPlatform.current() => currentHostPlatform();
 
   final HostOs os;
   final CpuArch arch;

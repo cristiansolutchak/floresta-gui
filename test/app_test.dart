@@ -5,8 +5,9 @@ import 'package:floresta_desktop/core/errors/failure.dart';
 import 'package:floresta_desktop/core/logging/log_buffer.dart';
 import 'package:floresta_desktop/core/platform/host_platform.dart';
 import 'package:floresta_desktop/core/providers.dart';
+import 'package:floresta_desktop/core/storage/shared_preferences_store.dart';
 import 'package:floresta_desktop/features/console/domain/console_repository.dart';
-import 'package:floresta_desktop/features/console/presentation/console_page.dart';
+import 'package:floresta_desktop/features/console/presentation/console_providers.dart';
 import 'package:floresta_desktop/features/installation/data/existing_node_probe.dart';
 import 'package:floresta_desktop/features/installation/domain/existing_node.dart';
 import 'package:floresta_desktop/features/installation/domain/floresta_version.dart';
@@ -120,12 +121,12 @@ class _Harness {
       'settings.network': ?network,
       'ui.sidebarCompact': ?compactSidebar,
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
+          preferencesStoreProvider.overrideWithValue(prefs),
           hostPlatformProvider.overrideWithValue(
             const HostPlatform(HostOs.macos, CpuArch.arm64),
           ),
@@ -237,7 +238,7 @@ void main() {
     await tapNext(tester, 'Finish');
     expect(find.text('Start node'), findsOneWidget);
     expect(h.manager.starts, isEmpty);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getBool('settings.onboardingComplete'), isTrue);
   });
 
@@ -406,7 +407,7 @@ void main() {
     await tester.tap(use);
     await tester.pumpAndSettle();
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getBool('settings.useExistingNode'), isTrue);
     expect(prefs.getBool('settings.onboardingComplete'), isTrue);
     // On Overview: nothing to start here, and no "not installed" warning.
@@ -532,7 +533,7 @@ void main() {
     await tester.tap(find.byTooltip('Collapse sidebar'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Expand sidebar'), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getBool('ui.sidebarCompact'), isTrue);
     double compactWidth() => tester
         .getSize(
@@ -607,7 +608,7 @@ void main() {
     await tester.tap(find.text('Reset settings'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to Floresta'), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getBool('settings.onboardingComplete'), isNull);
   });
 
@@ -1338,7 +1339,7 @@ void main() {
     expect(find.textContaining('Savings'), findsNothing);
 
     // Stored by account id only: no descriptor or key in preferences.
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     final stored = prefs.getString('wallet.labels')!;
     expect(stored, contains('Cold storage'));
     expect(stored, isNot(contains('pub')));

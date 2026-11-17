@@ -1,15 +1,14 @@
 import 'dart:io';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
-
+import 'package:riverpod/riverpod.dart';
 import 'platform/host_platform.dart';
+import 'storage/preferences_store.dart';
 
 /// Overridden in `main` once preferences have loaded, so everything below
 /// can read settings synchronously.
-final sharedPreferencesProvider = Provider<SharedPreferences>(
-  (ref) => throw UnimplementedError('Override sharedPreferencesProvider'),
+final preferencesStoreProvider = Provider<PreferencesStore>(
+  (ref) => throw UnimplementedError('Override preferencesStoreProvider'),
 );
 
 final hostPlatformProvider = Provider<HostPlatform>(

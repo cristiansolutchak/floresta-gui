@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'app/app.dart';
 import 'app/licenses.dart';
 import 'core/providers.dart';
+import 'core/storage/shared_preferences_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,7 +17,11 @@ Future<void> main() async {
       // returned as values (Either), and a retry loop would re-spawn
       // `florestad --version` probes, so retries are disabled.
       retry: (retryCount, error) => null,
-      overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      overrides: [
+        preferencesStoreProvider.overrideWithValue(
+          SharedPreferencesStore(prefs),
+        ),
+      ],
       child: const FlorestaApp(),
     ),
   );
