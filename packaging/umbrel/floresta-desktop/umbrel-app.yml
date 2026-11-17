@@ -1,0 +1,35 @@
+manifestVersion: 1
+id: floresta-desktop
+name: Floresta
+tagline: A lightweight Bitcoin node with Utreexo
+icon: https://raw.githubusercontent.com/cristiansolutchak/floresta-desktop/main/assets/app-icon/app-icon-256.png
+category: bitcoin
+version: "0.0.1-beta"
+port: 3310
+description: >-
+  Run Floresta, a Bitcoin full node that validates every block but keeps a
+  compact Utreexo proof of the chain instead of hundreds of gigabytes of
+  blocks.
+
+
+  Choose the network and how to sync, follow the sync and the peers, use the
+  node's RPC and Electrum consoles, and watch your wallets, all from the
+  browser.
+
+
+  This is a beta. Floresta itself is experimental software: try it on Signet
+  first.
+developer: Floresta Desktop contributors
+website: https://github.com/cristiansolutchak/floresta-desktop
+submitter: Floresta Desktop contributors
+submission: https://github.com/cristiansolutchak/floresta-desktop
+repo: https://github.com/cristiansolutchak/floresta-desktop
+support: https://github.com/cristiansolutchak/floresta-desktop/issues
+gallery: []
+releaseNotes: >-
+  First beta for home servers: the Floresta Desktop app in the browser, with
+  florestad from Floresta master (Swift Sync included).
+dependencies: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
