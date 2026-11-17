@@ -381,3 +381,33 @@ final class InstallationFailure extends Failure {
   @override
   List<Object?> get props => [stage, message];
 }
+
+/// A failure reported by the app's server (the web build), shown with the
+/// server's own words.
+final class RemoteFailure extends Failure {
+  const RemoteFailure({
+    required this.title,
+    required this.message,
+    this.recovery,
+  });
+
+  @override
+  final String title;
+  @override
+  final String message;
+  @override
+  final String? recovery;
+
+  static RemoteFailure fromJson(Map<String, Object?> j) => RemoteFailure(
+    title: '${j['title'] ?? 'Server error'}',
+    message: '${j['message'] ?? ''}',
+    recovery: j['recovery'] as String?,
+  );
+}
+
+/// What a [Failure] looks like on the app's server API.
+Map<String, Object?> failureToJson(Failure f) => {
+  'title': f.title,
+  'message': f.message,
+  'recovery': f.recovery,
+};

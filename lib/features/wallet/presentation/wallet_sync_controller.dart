@@ -5,6 +5,7 @@ import 'package:riverpod/riverpod.dart';
 
 import '../../../core/electrum/electrum_client.dart';
 import '../../../core/electrum/electrum_transport.dart';
+import '../../../core/providers.dart';
 import '../../installation/presentation/installation_providers.dart';
 import '../../node/domain/node_status.dart';
 import '../../node/presentation/node_controller.dart';
@@ -46,25 +47,33 @@ final addressDeriverProvider = Provider<AddressDeriver>(
 /// account's public data stored under the app's data folder.
 final walletEngineFactoryProvider =
     Provider<WalletSyncEngine Function(WalletAccount)>((ref) {
-      final paths = ref.watch(appPathsProvider);
       final rpc = ref.watch(nodeRpcRepositoryProvider);
       final deriver = ref.watch(addressDeriverProvider);
-      return (account) {
-        final dir = paths.walletStore(account.network.cliValue)
-          ..createSync(recursive: true);
-        return WalletSyncEngine(
-          account: account,
-          client: TcpElectrumClient(
-            ElectrumTransport(
-              host: '127.0.0.1',
-              port: account.network.electrumPort,
-            ),
+      final connector = ref.watch(electrumConnectorProvider);
+      final storeFor = ref.watch(walletStoreFactoryProvider);
+      return (account) => WalletSyncEngine(
+        account: account,
+        client: TcpElectrumClient(
+          ElectrumTransport(
+            host: '127.0.0.1',
+            port: account.network.electrumPort,
+            connector: connector,
           ),
-          chain: NodeChainView(rpc),
-          store: JsonFileWalletStore(dir),
-          deriver: deriver,
-        );
-      };
+        ),
+        chain: NodeChainView(rpc),
+        store: storeFor(account.network),
+        deriver: deriver,
+      );
+    });
+
+/// Where an account's synced public data is kept: one folder per network
+/// under the app's data folder.
+final walletStoreFactoryProvider =
+    Provider<WalletStore Function(BitcoinNetwork)>((ref) {
+      final paths = ref.watch(appPathsProvider);
+      return (network) => JsonFileWalletStore(
+        paths.walletStore(network.cliValue)..createSync(recursive: true),
+      );
     });
 
 /// Everything the Wallet screen shows.

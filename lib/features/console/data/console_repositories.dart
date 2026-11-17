@@ -1,5 +1,6 @@
 import 'package:fpdart/fpdart.dart';
 
+import '../../../core/electrum/electrum_channel.dart';
 import '../../../core/electrum/electrum_transport.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/rpc/json_rpc_client.dart';
@@ -29,12 +30,12 @@ class ElectrumConsoleRepository implements ConsoleRepository {
   ElectrumConsoleRepository({
     required this.host,
     required this.port,
-    SocketConnector? connector,
+    ElectrumConnector? connector,
   }) : _connector = connector;
 
   final String host;
   final int port;
-  final SocketConnector? _connector;
+  final ElectrumConnector? _connector;
 
   @override
   String get endpoint => 'tcp://$host:$port';

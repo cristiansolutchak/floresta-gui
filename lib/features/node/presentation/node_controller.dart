@@ -76,7 +76,7 @@ final swiftSyncHintsProvider = Provider<SwiftSyncHints>((ref) {
 });
 
 final electrumProbeProvider = Provider<ElectrumProbe>(
-  (ref) => const ElectrumProbe(),
+  (ref) => ElectrumProbe(connector: ref.watch(electrumConnectorProvider)),
 );
 
 final nodeControllerProvider = NotifierProvider<NodeController, NodeStatus>(

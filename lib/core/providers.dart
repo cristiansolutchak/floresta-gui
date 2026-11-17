@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:riverpod/riverpod.dart';
+import 'electrum/electrum_channel.dart';
+import 'electrum/socket_line_channel.dart';
 import 'platform/host_platform.dart';
 import 'storage/preferences_store.dart';
 
@@ -17,6 +19,11 @@ final hostPlatformProvider = Provider<HostPlatform>(
 
 final environmentProvider = Provider<Map<String, String>>(
   (ref) => Platform.environment,
+);
+
+/// How Electrum connections are opened: TCP to florestad on the desktop.
+final electrumConnectorProvider = Provider<ElectrumConnector>(
+  (ref) => connectSocket,
 );
 
 final httpClientProvider = Provider<http.Client>((ref) {

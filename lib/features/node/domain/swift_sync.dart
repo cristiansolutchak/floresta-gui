@@ -120,6 +120,26 @@ class SwiftSyncProgress extends Equatable {
 
   final SwiftSyncPhase phase;
 
+  Map<String, Object?> toJson() => {
+    'phase': phase.name,
+    'processed': processed,
+    'stopHeight': stopHeight,
+    'workers': workers,
+    'reason': reason,
+  };
+
+  static SwiftSyncProgress fromJson(Map<String, Object?> j) =>
+      SwiftSyncProgress(
+        phase: SwiftSyncPhase.values.firstWhere(
+          (p) => p.name == j['phase'],
+          orElse: () => SwiftSyncPhase.unknown,
+        ),
+        processed: (j['processed'] as num?)?.toInt() ?? 0,
+        stopHeight: (j['stopHeight'] as num?)?.toInt(),
+        workers: (j['workers'] as num?)?.toInt(),
+        reason: j['reason'] as String?,
+      );
+
   /// Blocks processed so far. Workers run in parallel, so heights arrive
   /// out of order; the count is what moves steadily.
   final int processed;
