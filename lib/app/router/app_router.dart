@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/platform/capabilities.dart';
 import '../../features/console/domain/console_template.dart';
 import '../../features/console/presentation/console_page.dart';
 import '../../features/help/presentation/help_page.dart';
@@ -42,6 +43,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final inOnboarding =
           state.matchedLocation == '/welcome' ||
           state.matchedLocation.startsWith('/onboarding');
+      final caps = ref.read(platformCapabilitiesProvider);
+      if (!caps.canInstallFlorestad &&
+          (state.matchedLocation == '/onboarding/install' ||
+              state.matchedLocation == '/installation')) {
+        return onboarded ? '/node' : '/onboarding/setup';
+      }
       if (!onboarded && !inOnboarding) return '/welcome';
       if (onboarded && state.matchedLocation == '/welcome') return '/node';
       return null;

@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/build_flavor.dart';
+import '../../../core/platform/capabilities.dart';
 import '../../../core/providers.dart';
 import '../../../shared/format.dart';
 import '../../../shared/widgets/common.dart';
@@ -354,6 +355,9 @@ class _StorageStepState extends ConsumerState<_StorageStep> {
   Widget build(BuildContext context) {
     final platform = ref.watch(hostPlatformProvider);
     final env = ref.watch(environmentProvider);
+    final canChoose = ref
+        .watch(platformCapabilitiesProvider)
+        .canChooseDataFolder;
     final draft = widget.draft;
     final dir = draft.effectiveDataDir(
       homeDir: env['HOME'] ?? env['USERPROFILE'],
@@ -375,21 +379,24 @@ class _StorageStepState extends ConsumerState<_StorageStep> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            OutlinedButton(
-              onPressed: () async {
-                final picked = await getDirectoryPath(
-                  confirmButtonText: 'Use this folder',
-                );
-                if (picked != null) {
-                  widget.onChanged(draft.copyWith(dataDir: Option.of(picked)));
-                }
-              },
-              child: const Text('Browse…'),
-            ),
+            if (canChoose) const SizedBox(width: 8),
+            if (canChoose)
+              OutlinedButton(
+                onPressed: () async {
+                  final picked = await getDirectoryPath(
+                    confirmButtonText: 'Use this folder',
+                  );
+                  if (picked != null) {
+                    widget.onChanged(
+                      draft.copyWith(dataDir: Option.of(picked)),
+                    );
+                  }
+                },
+                child: const Text('Browse…'),
+              ),
           ],
         ),
-        if (draft.dataDir != null)
+        if (draft.dataDir != null && canChoose)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(

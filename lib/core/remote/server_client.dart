@@ -21,8 +21,16 @@ class AppServerClient {
 
   static const _timeout = Duration(seconds: 30);
 
-  Uri uri(String path, [Map<String, String>? query]) =>
-      base.replace(path: path, queryParameters: query);
+  /// [path] on the server's origin. Built afresh, so nothing of the page's
+  /// own address leaks in: an empty `#` fragment, harmless in HTTP, makes
+  /// browsers refuse a WebSocket URL.
+  Uri uri(String path, [Map<String, String>? query]) => Uri(
+    scheme: base.scheme,
+    host: base.host,
+    port: base.hasPort ? base.port : null,
+    path: path,
+    queryParameters: query == null || query.isEmpty ? null : query,
+  );
 
   /// `ws://` or `wss://` for [path], matching [base].
   Uri webSocketUri(String path, [Map<String, String>? query]) =>

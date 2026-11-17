@@ -7,6 +7,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/build_flavor.dart';
+import '../../core/platform/capabilities.dart';
 import '../../features/installation/domain/next_action.dart';
 import '../../features/installation/presentation/installation_providers.dart';
 import '../../features/installation/presentation/update_bar.dart';
@@ -40,6 +41,16 @@ class _Destination {
 
 /// Sidebar order: Overview, Sync, Peers, Wallet, RPC Console, Electrum,
 /// Logs, Settings, Help, then Installation.
+/// Installation is hidden where the app does not install florestad (the
+/// web build, whose server ships it).
+List<_Destination> _visibleDestinations(WidgetRef ref) {
+  final caps = ref.watch(platformCapabilitiesProvider);
+  return [
+    for (final d in _destinations)
+      if (d.path != '/installation' || caps.canInstallFlorestad) d,
+  ];
+}
+
 const _destinations = [
   _Destination(
     '/node',
@@ -115,9 +126,10 @@ class AppShell extends ConsumerWidget {
     // Checks for updates at start and periodically.
     ref.watch(updateControllerProvider);
     final isMac = Theme.of(context).platform == TargetPlatform.macOS;
-    final current = _destinations.firstWhere(
+    final destinations = _visibleDestinations(ref);
+    final current = destinations.firstWhere(
       (d) => location.startsWith(d.path),
-      orElse: () => _destinations.first,
+      orElse: () => destinations.first,
     );
     return CallbackShortcuts(
       bindings: {
@@ -128,7 +140,7 @@ class AppShell extends ConsumerWidget {
           control: !isMac,
         ): () =>
             ref.read(sidebarCompactProvider.notifier).toggle(),
-        for (final d in _destinations)
+        for (final d in destinations)
           if (d.key case final key?)
             SingleActivator(key, meta: isMac, control: !isMac): () =>
                 context.go(d.path),
@@ -240,7 +252,7 @@ class _Sidebar extends ConsumerWidget {
                       children: [
                         _SidebarLogo(iconsOnly: iconsOnly),
                         SizedBox(height: short ? 16 : 32),
-                        for (final d in _destinations)
+                        for (final d in _visibleDestinations(ref))
                           _NavItem(
                             compact: short,
                             iconsOnly: iconsOnly,

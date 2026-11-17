@@ -8,6 +8,7 @@ import 'package:riverpod/riverpod.dart';
 import '../../../core/app_version.dart';
 import '../../../core/build_flavor.dart';
 import '../../../core/errors/failure.dart';
+import '../../../core/platform/capabilities.dart';
 import '../../../core/providers.dart';
 import '../../node/domain/node_process_state.dart';
 import '../../node/presentation/node_controller.dart';
@@ -127,6 +128,7 @@ class UpdateCenter extends Equatable {
 const _releaseBuild = bool.fromEnvironment('dart.vm.product');
 
 final appUpdaterProvider = Provider<AppUpdater?>((ref) {
+  if (!ref.watch(platformCapabilitiesProvider).canSelfUpdate) return null;
   final source = ref.watch(releaseSourceProvider);
   if (source == null) return null;
   return AppUpdater(
@@ -142,6 +144,9 @@ final updatePreferencesStoreProvider = Provider<UpdatePreferencesStore>(
 
 /// How this copy of the app can be updated.
 final appInstallKindProvider = Provider<AppInstallKind>((ref) {
+  if (!ref.watch(platformCapabilitiesProvider).canSelfUpdate) {
+    return const NotUpdatable('Updates come with the app package.');
+  }
   final platform = ref.watch(hostPlatformProvider);
   return classifyAppInstall(
     os: platform.os,

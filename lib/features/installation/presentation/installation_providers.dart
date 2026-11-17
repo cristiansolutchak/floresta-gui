@@ -3,6 +3,7 @@ import 'package:riverpod/riverpod.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/platform/app_paths.dart';
+import '../../../core/platform/capabilities.dart';
 import '../../../core/providers.dart';
 import '../../settings/presentation/settings_controller.dart';
 import '../data/artifact_downloader.dart';
@@ -88,6 +89,7 @@ final releaseSourceProvider = Provider<ReleaseSource?>(
 /// The installer for the configured release source, or null when this build
 /// has none (then the app offers no automatic installation).
 final installerProvider = Provider<Installer?>((ref) {
+  if (!ref.watch(platformCapabilitiesProvider).canInstallFlorestad) return null;
   final source = ref.watch(releaseSourceProvider);
   if (source == null) return null;
   final paths = ref.watch(appPathsProvider);

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/dash_tokens.dart';
+import '../../../core/platform/capabilities.dart';
 import '../../../shared/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/dash.dart';
@@ -53,7 +54,12 @@ class OverviewPage extends ConsumerWidget {
           const SizedBox(height: 16),
         ],
         if (status.process case final ProcessCrashed crashed) ...[
-          CrashNotice(crashed),
+          CrashNotice(
+            crashed,
+            canRepairWalletStore: ref
+                .watch(platformCapabilitiesProvider)
+                .canRepairWalletStore,
+          ),
           const SizedBox(height: 16),
         ],
         if (readiness.stalledFor case final idle?) ...[
@@ -442,12 +448,19 @@ class _ServicesCard extends ConsumerWidget {
 }
 
 class CrashNotice extends StatelessWidget {
-  const CrashNotice(this.crashed, {super.key});
+  const CrashNotice(
+    this.crashed, {
+    super.key,
+    this.canRepairWalletStore = true,
+  });
   final ProcessCrashed crashed;
+
+  /// Off where the app does not own the node's files (the web build).
+  final bool canRepairWalletStore;
 
   @override
   Widget build(BuildContext context) {
-    if (crashed.looksLikeDamagedWalletStore) {
+    if (crashed.looksLikeDamagedWalletStore && canRepairWalletStore) {
       return const DamagedWalletStoreNotice();
     }
     final message = crashed.looksLikePortConflict
