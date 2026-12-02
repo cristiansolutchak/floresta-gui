@@ -1281,6 +1281,31 @@ void main() {
     expect(find.textContaining('Wallet 1'), findsWidgets);
   });
 
+  // A user had to convert their Electrum zpub to an xpub by hand (2026-11).
+  testWidgets('importing a bare zpub watches its native SegWit branches', (
+    tester,
+  ) async {
+    // BIP-84 test vector, account 0 (public key only).
+    const zpub =
+        'zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs';
+    const xpub =
+        'xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V';
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester);
+    await tester.tap(find.text('Wallet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add descriptor'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Descriptor'), zpub);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(h.wallet.loaded, hasLength(2));
+    expect(h.wallet.loaded[0], startsWith('wpkh($xpub/0/*)#'));
+    expect(h.wallet.loaded[1], startsWith('wpkh($xpub/1/*)#'));
+    expect(h.wallet.loaded.join(), isNot(contains('zpub')));
+  });
+
   Future<void> addWallet(WidgetTester tester, {required String name}) async {
     await tester.tap(find.text('Add descriptor'));
     await tester.pumpAndSettle();

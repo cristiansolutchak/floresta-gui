@@ -556,8 +556,10 @@ class _ImportDescriptorDialogState
           children: [
             const Text(
               'Paste a public output descriptor exported from your wallet, '
-              'for example wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*). '
-              'Floresta tracks the first 100 addresses of each keychain.',
+              'for example wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*), or '
+              'the zpub or ypub your wallet shows (Electrum: Wallet → '
+              'Information). Floresta tracks the first 100 addresses of each '
+              'keychain.',
             ),
             const SizedBox(height: 14),
             TextField(

@@ -15,6 +15,7 @@ class DescriptorInput {
   final String value;
 
   static final _slip132Key = RegExp(r'^[xyztuv]pub[1-9A-HJ-NP-Za-km-z]{100,}$');
+  static final _typedKey = RegExp(r'^[yzuv]pub[1-9A-HJ-NP-Za-km-z]{100,}$');
   static final _scriptFunction = RegExp(r'^[a-z_]+\(.*\)(#[a-z0-9]{8})?$');
 
   static Either<Failure, DescriptorInput> parse(String raw) {
@@ -25,16 +26,21 @@ class DescriptorInput {
     final secret = SensitiveData.detectSecret(input);
     if (secret != null) return Left(SecretMaterialRejectedFailure(secret));
 
+    // A bare ypub/zpub/upub/vpub names its address type (SLIP-132), so the
+    // wallet parser turns it into the descriptor florestad needs.
+    if (_typedKey.hasMatch(input)) return Right(DescriptorInput._(input));
     if (_slip132Key.hasMatch(input)) {
-      // loaddescriptor only accepts descriptors; bare xpubs are accepted by
-      // florestad only at startup (--wallet-xpub / config file).
+      // A bare xpub/tpub does not say which addresses it is for, and
+      // loaddescriptor only accepts descriptors (florestad takes bare keys
+      // only at startup, as --wallet-xpub).
       return const Left(
         ValidationFailure(
-          'This is an extended public key, not a descriptor.',
+          'An xpub alone does not say which address type the wallet uses.',
           recovery:
-              'Wrap it in a descriptor, for example '
-              'wpkh(xpub…/<0;1>/*) for a native SegWit wallet. Most wallets '
-              '(Sparrow, Bitcoin Core) can export descriptors directly.',
+              'Wrap it in a descriptor, for example wpkh(xpub…/<0;1>/*) for '
+              'a native SegWit wallet, or paste the zpub or ypub your wallet '
+              'shows. Most wallets (Sparrow, Bitcoin Core) can export '
+              'descriptors directly.',
         ),
       );
     }

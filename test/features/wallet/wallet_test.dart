@@ -46,9 +46,14 @@ void main() {
     });
 
     test('explains that bare xpubs need wrapping', () {
-      final f = DescriptorInput.parse(FakeKeys.zpub).getLeft().toNullable();
+      final f = DescriptorInput.parse(FakeKeys.xpub).getLeft().toNullable();
       expect(f, isA<ValidationFailure>());
       expect(f?.recovery, contains('wpkh('));
+    });
+
+    test('lets a bare zpub through: it names its address type', () {
+      // The wallet parser converts it (see slip132_test.dart).
+      expect(DescriptorInput.parse(FakeKeys.zpub).isRight(), isTrue);
     });
 
     test('rejects malformed input', () {
