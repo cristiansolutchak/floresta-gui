@@ -2,7 +2,7 @@ manifestVersion: 1
 id: floresta-desktop
 name: Floresta
 tagline: A lightweight Bitcoin node with Utreexo
-icon: https://raw.githubusercontent.com/cristiansolutchak/floresta-desktop/main/assets/app-icon/app-icon-256.png
+icon: https://raw.githubusercontent.com/cristiansolutchak/floresta-gui/main/assets/app-icon/app-icon-256.png
 category: bitcoin
 version: "0.0.1-beta"
 port: 3310
@@ -20,11 +20,11 @@ description: >-
   This is a beta. Floresta itself is experimental software: try it on Signet
   first.
 developer: Floresta Desktop contributors
-website: https://github.com/cristiansolutchak/floresta-desktop
+website: https://github.com/cristiansolutchak/floresta-gui
 submitter: Floresta Desktop contributors
-submission: https://github.com/cristiansolutchak/floresta-desktop
-repo: https://github.com/cristiansolutchak/floresta-desktop
-support: https://github.com/cristiansolutchak/floresta-desktop/issues
+submission: https://github.com/cristiansolutchak/floresta-gui
+repo: https://github.com/cristiansolutchak/floresta-gui
+support: https://github.com/cristiansolutchak/floresta-gui/issues
 gallery: []
 releaseNotes: >-
   First beta for home servers: the Floresta Desktop app in the browser, with

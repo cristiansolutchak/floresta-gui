@@ -81,8 +81,8 @@ Node data lives in `~/.floresta/` (one folder per network) unless you choose ano
 The same app also runs in a browser. A small server (`bin/floresta_server.dart`, no Flutter) runs `florestad` and serves the web build; the `Dockerfile` puts both, with the published `florestad` (pinned by sha256), in one image for linux/amd64 and linux/arm64:
 
 ```bash
-docker buildx build --platform linux/arm64 --load -t floresta-desktop .
-docker run -d --name floresta -p 127.0.0.1:8080:8080 -v floresta-data:/data floresta-desktop
+docker buildx build --platform linux/arm64 --load -t floresta-gui .
+docker run -d --name floresta -p 127.0.0.1:8080:8080 -v floresta-data:/data floresta-gui
 ```
 
 Then open `http://127.0.0.1:8080`. All data lives in the `/data` volume. The server has no login of its own, so publish the port only to a network you trust, or behind a proxy that authenticates (as a home-server platform does). florestad's RPC and Electrum ports stay inside the container. In the browser the app cannot install or update `florestad`, choose folders or ports, or save files: the image decides those.
