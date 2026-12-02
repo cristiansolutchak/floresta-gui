@@ -58,7 +58,7 @@ String diagnosticsFileText({
   required List<String> lines,
   required DateTime now,
 }) => [
-  'Floresta Desktop diagnostics (${now.toIso8601String()})',
+  'Floresta diagnostics (${now.toIso8601String()})',
   'No wallet data. Extended keys in the log are redacted.',
   '',
   report,

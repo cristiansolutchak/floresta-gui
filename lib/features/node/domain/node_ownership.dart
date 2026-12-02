@@ -34,7 +34,7 @@ abstract final class NodeOwnership {
       '${dataDir ?? 'a different folder'}, not in the folder this app is set '
       'up to use, so it most likely belongs to another account on this '
       'computer. The app does not use it, show its wallets or stop it. Quit '
-      'Floresta Desktop in that account to free the port, or pick another '
+      'Floresta in that account to free the port, or pick another '
       'RPC port in Settings.';
 
   /// The folder of [logPath], for messages.

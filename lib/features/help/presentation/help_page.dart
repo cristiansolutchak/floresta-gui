@@ -49,7 +49,7 @@ class HelpPage extends ConsumerWidget {
               style: DashButtonStyle.secondary,
               onPressed: () => showLicensePage(
                 context: context,
-                applicationName: 'Floresta Desktop',
+                applicationName: 'Floresta',
                 applicationVersion: appVersionText,
                 applicationLegalese:
                     'MIT OR Apache-2.0. florestad is MIT OR Apache-2.0, '

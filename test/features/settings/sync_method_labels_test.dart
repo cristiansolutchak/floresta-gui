@@ -1,6 +1,6 @@
-import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
-import 'package:floresta_desktop/features/settings/domain/node_settings.dart';
-import 'package:floresta_desktop/features/settings/presentation/sync_method_labels.dart';
+import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
+import 'package:floresta_gui/features/settings/domain/node_settings.dart';
+import 'package:floresta_gui/features/settings/presentation/sync_method_labels.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

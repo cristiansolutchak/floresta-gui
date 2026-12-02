@@ -1,4 +1,4 @@
-import 'package:floresta_desktop/features/node/domain/node_ownership.dart';
+import 'package:floresta_gui/features/node/domain/node_ownership.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

@@ -1,11 +1,11 @@
 import 'package:blockchain_utils/blockchain_utils.dart'
     hide Either, Left, Right;
-import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
-import 'package:floresta_desktop/features/wallet/data/descriptor_checksum.dart';
-import 'package:floresta_desktop/features/wallet/data/single_sig_descriptor_parser.dart';
-import 'package:floresta_desktop/features/wallet/data/slip132.dart';
-import 'package:floresta_desktop/features/wallet/domain/descriptor_input.dart';
-import 'package:floresta_desktop/features/wallet/domain/wallet_account.dart';
+import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
+import 'package:floresta_gui/features/wallet/data/descriptor_checksum.dart';
+import 'package:floresta_gui/features/wallet/data/single_sig_descriptor_parser.dart';
+import 'package:floresta_gui/features/wallet/data/slip132.dart';
+import 'package:floresta_gui/features/wallet/domain/descriptor_input.dart';
+import 'package:floresta_gui/features/wallet/domain/wallet_account.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Public keys only. Test vectors from upstream
