@@ -19,15 +19,15 @@ description: >-
 
   This is a beta. Floresta itself is experimental software: try it on Signet
   first.
-developer: Floresta Desktop contributors
+developer: Floresta contributors
 website: https://github.com/cristiansolutchak/floresta-gui
-submitter: Floresta Desktop contributors
+submitter: Floresta contributors
 submission: https://github.com/cristiansolutchak/floresta-gui
 repo: https://github.com/cristiansolutchak/floresta-gui
 support: https://github.com/cristiansolutchak/floresta-gui/issues
 gallery: []
 releaseNotes: >-
-  First beta for home servers: the Floresta Desktop app in the browser, with
+  First beta for home servers: the Floresta app in the browser, with
   florestad from Floresta master (Swift Sync included).
 dependencies: []
 path: ""

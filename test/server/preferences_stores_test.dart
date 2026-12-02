@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:floresta_desktop/server/json_preferences_store.dart';
-import 'package:floresta_desktop/server/pinned_preferences_store.dart';
+import 'package:floresta_gui/server/json_preferences_store.dart';
+import 'package:floresta_gui/server/pinned_preferences_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

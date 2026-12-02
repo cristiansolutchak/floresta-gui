@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:floresta_desktop/core/providers.dart';
-import 'package:floresta_desktop/features/node/presentation/node_controller.dart';
-import 'package:floresta_desktop/features/settings/data/shared_prefs_settings_repository.dart';
-import 'package:floresta_desktop/server/floresta_server.dart';
-import 'package:floresta_desktop/server/json_preferences_store.dart';
-import 'package:floresta_desktop/server/pinned_preferences_store.dart';
+import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/features/node/presentation/node_controller.dart';
+import 'package:floresta_gui/features/settings/data/shared_prefs_settings_repository.dart';
+import 'package:floresta_gui/server/floresta_server.dart';
+import 'package:floresta_gui/server/json_preferences_store.dart';
+import 'package:floresta_gui/server/pinned_preferences_store.dart';
 import 'package:riverpod/riverpod.dart';
 
 /// Runs the app's engine without a screen and serves the web build.
@@ -42,7 +42,7 @@ Future<void> main() async {
       environmentProvider.overrideWithValue({
         'HOME': data,
         'PATH': env['PATH'] ?? '',
-        'FLORESTA_DESKTOP_DATA_ROOT': '$data/app',
+        'FLORESTA_GUI_DATA_ROOT': '$data/app',
       }),
     ],
   );

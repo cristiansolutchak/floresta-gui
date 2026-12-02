@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# Floresta Desktop for a home server (Umbrel and similar): the app's web
+# Floresta for a home server (Umbrel and similar): the app's web
 # build, served by its headless server, which runs florestad in the same
 # container. One image per architecture (linux/amd64, linux/arm64):
 #
@@ -62,17 +62,17 @@ FROM ${DEBIAN_IMAGE}
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates \
  && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /data /usr/share/doc/floresta-desktop \
+ && mkdir -p /data /usr/share/doc/floresta-gui \
  && chown 1000:1000 /data
 COPY --from=florestad /florestad /usr/local/bin/florestad
 COPY --from=app /out/floresta-server /usr/local/bin/floresta-server
-COPY --from=app /out/web /usr/share/floresta-desktop/web
-COPY LICENSE-MIT LICENSE-APACHE /usr/share/doc/floresta-desktop/
-COPY assets/licenses/floresta-LICENSE-MIT /usr/share/doc/floresta-desktop/florestad-LICENSE-MIT
+COPY --from=app /out/web /usr/share/floresta-gui/web
+COPY LICENSE-MIT LICENSE-APACHE /usr/share/doc/floresta-gui/
+COPY assets/licenses/floresta-LICENSE-MIT /usr/share/doc/floresta-gui/florestad-LICENSE-MIT
 
 ENV FLORESTAD_PATH=/usr/local/bin/florestad \
     FLORESTA_DATA=/data \
-    FLORESTA_WEB_ROOT=/usr/share/floresta-desktop/web \
+    FLORESTA_WEB_ROOT=/usr/share/floresta-gui/web \
     FLORESTA_SERVER_BIND=0.0.0.0 \
     FLORESTA_SERVER_PORT=8080
 

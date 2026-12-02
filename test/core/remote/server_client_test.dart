@@ -1,4 +1,4 @@
-import 'package:floresta_desktop/core/remote/server_client.dart';
+import 'package:floresta_gui/core/remote/server_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

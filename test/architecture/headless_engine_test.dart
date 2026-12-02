@@ -68,7 +68,7 @@ void main() {
             chain.add(f);
           }
           problems.add('$uri\n    imported by ${chain.join('\n    <- ')}');
-        } else if (uri.startsWith('package:floresta_desktop/')) {
+        } else if (uri.startsWith('package:floresta_gui/')) {
           pending.add(('lib/${uri.substring(25)}', file));
         } else if (!uri.startsWith('package:') && !uri.startsWith('dart:')) {
           pending.add((

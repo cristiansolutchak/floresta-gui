@@ -1,14 +1,21 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:shared_preferences_foundation/shared_preferences_foundation.dart';
 
 import 'app/app.dart';
 import 'app/licenses.dart';
 import 'app/web_overrides.dart';
+import 'core/platform/app_paths.dart';
+import 'core/platform/host_platform.dart';
+import 'core/platform/legacy_data_migration.dart';
 import 'core/providers.dart';
 import 'core/remote/server_client.dart';
+import 'core/storage/preferences_store.dart';
 import 'core/storage/shared_preferences_store.dart';
 
 Future<void> main() async {
@@ -25,10 +32,9 @@ Future<void> main() async {
       return;
     }
   } else {
-    final prefs = await SharedPreferences.getInstance();
-    overrides = [
-      preferencesStoreProvider.overrideWithValue(SharedPreferencesStore(prefs)),
-    ];
+    final store = SharedPreferencesStore(await SharedPreferences.getInstance());
+    await _migrateLegacyData(store);
+    overrides = [preferencesStoreProvider.overrideWithValue(store)];
   }
   runApp(
     ProviderScope(
@@ -40,6 +46,30 @@ Future<void> main() async {
       child: const FlorestaApp(),
     ),
   );
+}
+
+/// Brings over a v0.0.1-beta install's data, saved under the app's old name.
+/// Best effort: a failure is retried at the next start and never blocks it.
+Future<void> _migrateLegacyData(PreferencesStore store) async {
+  final platform = HostPlatform.current();
+  final environment = Platform.environment;
+  final legacy = LegacyLocations.forPlatform(platform, environment);
+  if (legacy == null) return;
+  await LegacyDataMigration(
+    legacy: legacy,
+    newRoot: AppPaths.forPlatform(platform, environment).root,
+    preferences: store,
+    os: platform.os,
+    readLegacyPreferences: () async {
+      final suite = legacy.preferencesSuite;
+      if (suite == null) {
+        return LegacyDataMigration.readPreferencesFile(legacy.preferencesFile);
+      }
+      return SharedPreferencesAsync(
+        options: SharedPreferencesAsyncFoundationOptions(suiteName: suite),
+      ).getAll();
+    },
+  ).run();
 }
 
 /// Shown when the web build cannot load its settings from the server.

@@ -14,27 +14,27 @@ library;
 
 import 'dart:io';
 
-import 'package:floresta_desktop/core/electrum/web_socket_line_channel.dart';
-import 'package:floresta_desktop/core/providers.dart';
-import 'package:floresta_desktop/core/remote/server_api.dart';
-import 'package:floresta_desktop/core/remote/server_client.dart';
-import 'package:floresta_desktop/core/rpc/json_rpc_client.dart';
-import 'package:floresta_desktop/core/storage/remote_preferences_store.dart';
-import 'package:floresta_desktop/features/installation/data/remote_installation_repository.dart';
-import 'package:floresta_desktop/features/node/data/electrum_probe.dart';
-import 'package:floresta_desktop/features/node/data/node_rpc_repository_impl.dart';
-import 'package:floresta_desktop/features/node/data/remote_node_services.dart';
-import 'package:floresta_desktop/features/node/data/remote_process_manager.dart';
-import 'package:floresta_desktop/features/node/domain/node_process_state.dart';
-import 'package:floresta_desktop/features/node/domain/node_readiness.dart';
-import 'package:floresta_desktop/features/settings/data/shared_prefs_settings_repository.dart';
-import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
-import 'package:floresta_desktop/features/settings/domain/node_settings.dart';
-import 'package:floresta_desktop/features/wallet/data/remote_wallet_store.dart';
-import 'package:floresta_desktop/features/wallet/domain/wallet_sync_ports.dart';
-import 'package:floresta_desktop/server/floresta_server.dart';
-import 'package:floresta_desktop/server/json_preferences_store.dart';
-import 'package:floresta_desktop/server/pinned_preferences_store.dart';
+import 'package:floresta_gui/core/electrum/web_socket_line_channel.dart';
+import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/remote/server_api.dart';
+import 'package:floresta_gui/core/remote/server_client.dart';
+import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/storage/remote_preferences_store.dart';
+import 'package:floresta_gui/features/installation/data/remote_installation_repository.dart';
+import 'package:floresta_gui/features/node/data/electrum_probe.dart';
+import 'package:floresta_gui/features/node/data/node_rpc_repository_impl.dart';
+import 'package:floresta_gui/features/node/data/remote_node_services.dart';
+import 'package:floresta_gui/features/node/data/remote_process_manager.dart';
+import 'package:floresta_gui/features/node/domain/node_process_state.dart';
+import 'package:floresta_gui/features/node/domain/node_readiness.dart';
+import 'package:floresta_gui/features/settings/data/shared_prefs_settings_repository.dart';
+import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
+import 'package:floresta_gui/features/settings/domain/node_settings.dart';
+import 'package:floresta_gui/features/wallet/data/remote_wallet_store.dart';
+import 'package:floresta_gui/features/wallet/domain/wallet_sync_ports.dart';
+import 'package:floresta_gui/server/floresta_server.dart';
+import 'package:floresta_gui/server/json_preferences_store.dart';
+import 'package:floresta_gui/server/pinned_preferences_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:riverpod/riverpod.dart';
@@ -87,7 +87,7 @@ void main() {
           ),
           environmentProvider.overrideWithValue({
             'HOME': root.path,
-            'FLORESTA_DESKTOP_DATA_ROOT': '${root.path}/app',
+            'FLORESTA_GUI_DATA_ROOT': '${root.path}/app',
           }),
         ],
       );

@@ -1,4 +1,4 @@
-name: floresta_desktop
+name: floresta_gui
 description: "Desktop GUI for running and managing a Floresta Bitcoin node."
 publish_to: 'none'
 
@@ -23,6 +23,7 @@ dependencies:
   # WebSockets to the app's server in the web build (Electrum, node events).
   web_socket_channel: ^3.0.3
   shared_preferences: ^2.5.5
+  shared_preferences_foundation: ^2.5.6
   file_selector: ^1.1.0
   bitcoin_base: 7.3.0
   blockchain_utils: 7.1.0

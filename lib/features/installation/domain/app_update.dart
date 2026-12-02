@@ -376,7 +376,7 @@ AppInstallKind classifyAppInstall({
             );
     case HostOs.linux:
       final bundle = parent(resolvedExecutable);
-      if (bundle.startsWith('/opt/floresta-desktop') ||
+      if (bundle.startsWith('/opt/floresta-gui') ||
           bundle.startsWith('/usr/')) {
         return const SystemPackage();
       }

@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Renamed to floresta-gui
+
+The project is now **floresta-gui**, and the app is called **Floresta**. The repository, packages, app identifiers and data folders changed with the name:
+
+| | v0.0.1-beta | Now |
+|---|---|---|
+| macOS bundle id | `io.github.cristiansolutchak.florestaDesktop` | `io.github.cristiansolutchak.florestaGui` |
+| Linux package | `floresta-desktop` | `floresta-gui` (replaces `floresta-desktop`) |
+| Linux and Windows downloads | `floresta-desktop-…` | `floresta-gui-…` |
+| App data folder | `…florestaDesktop`, `~/.local/share/floresta-desktop`, `%LOCALAPPDATA%\floresta-desktop` | `…florestaGui`, `~/.local/share/floresta-gui`, `%LOCALAPPDATA%\floresta-gui` |
+
+- On its first start, the new version copies the beta's settings, installed `florestad` and wallet cache from the old folder. The old folder is left in place and can be deleted afterwards. Chain data (`~/.floresta` or your folder) was never in it and is not touched.
+- The beta cannot update itself to this version, because the package name changed. Install it from the Releases page instead. On Linux, `apt install` removes the old `floresta-desktop` package.
+- Developers: the Dart package is `floresta_gui`, the binary `floresta_gui`, and the test override `FLORESTA_GUI_DATA_ROOT`.
+
 ## v0.0.1-beta (2026-11-13), first public pre-release
 
 Floresta Desktop installs, configures, runs and monitors a [Floresta](https://github.com/getfloresta/Floresta) Bitcoin node (`florestad`) without the terminal, and follows watch-only wallets.

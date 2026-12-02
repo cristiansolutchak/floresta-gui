@@ -1,15 +1,15 @@
 import 'dart:convert';
 
-import 'package:floresta_desktop/core/errors/failure.dart';
-import 'package:floresta_desktop/core/logging/log_buffer.dart';
-import 'package:floresta_desktop/features/installation/domain/floresta_version.dart';
-import 'package:floresta_desktop/features/installation/domain/installation.dart';
-import 'package:floresta_desktop/features/node/data/swift_sync_hints.dart';
-import 'package:floresta_desktop/features/node/domain/node_process_state.dart';
-import 'package:floresta_desktop/features/node/domain/preflight.dart';
-import 'package:floresta_desktop/features/node/domain/swift_sync.dart';
-import 'package:floresta_desktop/features/node/domain/utreexo_peer.dart';
-import 'package:floresta_desktop/features/wallet/domain/wallet_sync_ports.dart';
+import 'package:floresta_gui/core/errors/failure.dart';
+import 'package:floresta_gui/core/logging/log_buffer.dart';
+import 'package:floresta_gui/features/installation/domain/floresta_version.dart';
+import 'package:floresta_gui/features/installation/domain/installation.dart';
+import 'package:floresta_gui/features/node/data/swift_sync_hints.dart';
+import 'package:floresta_gui/features/node/domain/node_process_state.dart';
+import 'package:floresta_gui/features/node/domain/preflight.dart';
+import 'package:floresta_gui/features/node/domain/swift_sync.dart';
+import 'package:floresta_gui/features/node/domain/utreexo_peer.dart';
+import 'package:floresta_gui/features/wallet/domain/wallet_sync_ports.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Through real JSON text, as the server API sends it.
