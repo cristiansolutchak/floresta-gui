@@ -83,6 +83,15 @@ class FakeNodeRpcRepository implements NodeRpcRepository {
     stopRequests++;
     return const Right(unit);
   }
+
+  /// `getrpcinfo`'s `logpath`. Unknown by default, so a node that answers
+  /// is used as before unless a test sets where it writes.
+  Either<Failure, String> logPath = const Left(
+    RpcUnreachableFailure('127.0.0.1:38332'),
+  );
+
+  @override
+  Future<Either<Failure, String>> getLogPath() async => logPath;
 }
 
 class FakeProcessManager implements NodeProcessManager {

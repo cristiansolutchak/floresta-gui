@@ -10,6 +10,7 @@ import '../../../shared/widgets/dash.dart';
 import '../../../shared/widgets/status_motion.dart';
 import '../../installation/presentation/setup_state_provider.dart';
 import '../../settings/presentation/settings_controller.dart';
+import '../domain/node_ownership.dart';
 import '../domain/node_readiness.dart';
 import '../domain/node_status.dart';
 import 'node_controller.dart';
@@ -50,6 +51,10 @@ String bannerMessage({
       'Downloading the Swift Sync hints file '
           '(${formatBytes(status.hintsDownload ?? 0)} so far). Floresta '
           'starts as soon as it is in place.',
+    'Port in use' => NodeOwnership.foreignMessage(
+      dataDir: status.foreignDataDir,
+      port: rpcPort,
+    ),
     'Starting' => 'Floresta is starting. This takes a few seconds.',
     'Stopping' => 'Floresta is shutting down cleanly.',
     'Error' =>

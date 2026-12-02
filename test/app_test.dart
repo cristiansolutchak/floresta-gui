@@ -1150,6 +1150,59 @@ void main() {
     );
   });
 
+  // A user's report (2026-11): a second Debian account saw the first
+  // account's watch-only descriptors, because its node, still running,
+  // answered on the shared 127.0.0.1 RPC port.
+  testWidgets('another account\'s node on the port is neither used nor '
+      'stopped', (tester) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()))
+      ..rpc.logPath = const Right('/home/b/.floresta/debug.log')
+      ..wallet.descriptors = const Right(['wpkh(other-account)']);
+    await h.pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FlorestaApp)),
+    );
+    final status = container.read(nodeControllerProvider);
+    expect(status.api, ApiReachability.foreign);
+    expect(status.foreignDataDir, '/home/b/.floresta');
+    expect(status.chain, isNull, reason: 'its chain is not shown either');
+    expect(find.text('Port in use'), findsWidgets);
+    expect(find.text('Started outside this app'), findsNothing);
+
+    final listed = await container.read(walletDescriptorsProvider.future);
+    expect(listed.isLeft(), isTrue, reason: 'its descriptors are not listed');
+
+    final stopped = await container
+        .read(nodeControllerProvider.notifier)
+        .stop();
+    expect(stopped.isLeft(), isTrue);
+    expect(h.rpc.stopRequests, 0, reason: 'no stop RPC reaches it');
+    final started = await container
+        .read(nodeControllerProvider.notifier)
+        .start();
+    expect(started.isLeft(), isTrue);
+    expect(h.manager.starts, isEmpty);
+  });
+
+  testWidgets('a node that writes to this user\'s data folder is used', (
+    tester,
+  ) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()))
+      // Mainnet default for HOME=/Users/a.
+      ..rpc.logPath = const Right('/Users/a/.floresta/debug.log');
+    await h.pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FlorestaApp)),
+    );
+    expect(
+      container.read(nodeControllerProvider).api,
+      ApiReachability.reachable,
+    );
+    expect(find.text('Started outside this app'), findsOneWidget);
+  });
+
   testWidgets('shows sync state from the node API', (tester) async {
     final h = _Harness()
       ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));

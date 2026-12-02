@@ -18,6 +18,7 @@ import '../data/node_rpc_repository_impl.dart';
 import '../data/preflight_probe.dart';
 import '../data/swift_sync_hints.dart';
 import '../data/wallet_store_repair.dart';
+import '../domain/node_ownership.dart';
 import '../domain/node_process_manager.dart';
 import '../domain/node_process_state.dart';
 import '../domain/node_readiness.dart';
@@ -202,6 +203,18 @@ class NodeController extends Notifier<NodeStatus> {
         },
         (chain) async {
           _rpcFailures = 0;
+          if (await _foreignDataDir() case final foreign?) {
+            if (!ref.mounted) return;
+            state = state.copyWith(
+              api: ApiReachability.foreign,
+              foreignDataDir: foreign,
+              clearChain: true,
+              clearFailure: true,
+              lastUpdated: DateTime.now(),
+            );
+            return;
+          }
+          if (!ref.mounted) return;
           final (peers, uptime) = await (
             _rpc.getPeers(),
             _rpc.getUptime(),
@@ -242,6 +255,32 @@ class NodeController extends Notifier<NodeStatus> {
     }
   }
 
+  int get _rpcPort => ref.read(settingsControllerProvider).effectiveRpcPort;
+
+  /// The data folder of a node that answers on our port but is not ours, or
+  /// null when it is ours or cannot be told.
+  ///
+  /// Checked only for a node this app neither started nor adopted, and not
+  /// when the user chose to use a node that runs elsewhere (Docker, Nix):
+  /// that one legitimately writes to another folder. If `getrpcinfo` fails,
+  /// the node is used as before.
+  Future<String?> _foreignDataDir() async {
+    if (state.process.isActive) return null;
+    final settings = ref.read(settingsControllerProvider);
+    if (settings.useExistingNode) return null;
+    final logPath = await _rpc.getLogPath();
+    final env = ref.read(environmentProvider);
+    final dataDir = settings.effectiveDataDir(
+      homeDir: env['HOME'] ?? env['USERPROFILE'],
+    );
+    return logPath.match(
+      (_) => null,
+      (path) => NodeOwnership.isOurs(logPath: path, dataDir: dataDir)
+          ? null
+          : NodeOwnership.folderOf(path),
+    );
+  }
+
   Future<void> _checkElectrum(DateTime now) async {
     final last = _electrumCheckedAt;
     if (state.electrum == ElectrumCheck.ok &&
@@ -276,6 +315,16 @@ class NodeController extends Notifier<NodeStatus> {
         ProcessStateFailure(
           'A node is already answering on this port, so a second one would '
           'fail to start. It is shown here but was not started by this app.',
+        ),
+      );
+    }
+    if (state.api == ApiReachability.foreign) {
+      return Left(
+        ProcessStateFailure(
+          NodeOwnership.foreignMessage(
+            dataDir: state.foreignDataDir,
+            port: _rpcPort,
+          ),
         ),
       );
     }
@@ -375,6 +424,18 @@ class NodeController extends Notifier<NodeStatus> {
   /// Stops the node: supervised processes with escalation, an external node
   /// with the `stop` RPC only (the app has no handle to signal it).
   Future<Either<Failure, Unit>> stop() async {
+    // Never stop another account's node: the RPC has no authentication,
+    // so nothing else would prevent it.
+    if (state.api == ApiReachability.foreign && !state.process.isActive) {
+      return Left(
+        ProcessStateFailure(
+          NodeOwnership.foreignMessage(
+            dataDir: state.foreignDataDir,
+            port: _rpcPort,
+          ),
+        ),
+      );
+    }
     if (state.isExternallyManaged) {
       final result = await _rpc.requestStop();
       unawaited(Future.delayed(const Duration(seconds: 6), refresh));
