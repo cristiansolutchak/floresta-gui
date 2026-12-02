@@ -5,6 +5,8 @@ import 'package:riverpod/riverpod.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/providers.dart';
+import '../../node/domain/node_ownership.dart';
+import '../../node/domain/node_status.dart';
 import '../../node/presentation/node_controller.dart';
 import '../../settings/presentation/settings_controller.dart';
 import '../data/wallet_label_store.dart';
@@ -20,6 +22,31 @@ import 'wallet_sync_controller.dart';
 final walletRepositoryProvider = Provider<WalletRepository>(
   (ref) => WalletRepositoryImpl(ref.watch(rpcClientProvider)),
 );
+
+/// Why the wallet must not talk to the node on the RPC port right now, or
+/// null when it may.
+///
+/// It may once that node is this app's own process, or answers and passed
+/// the ownership check (`NodeController`). Until then the port can belong
+/// to another account's node (the port is shared and has no
+/// authentication): listing would show that account's descriptors, and an
+/// import would load this user's into it.
+final walletNodeGateProvider = Provider<Failure?>((ref) {
+  final (api, active, foreignDir) = ref.watch(
+    nodeControllerProvider.select(
+      (s) => (s.api, s.process.isActive, s.foreignDataDir),
+    ),
+  );
+  if (active || api == ApiReachability.reachable) return null;
+  final port = ref.watch(
+    settingsControllerProvider.select((s) => s.effectiveRpcPort),
+  );
+  return api == ApiReachability.foreign
+      ? ProcessStateFailure(
+          NodeOwnership.foreignMessage(dataDir: foreignDir, port: port),
+        )
+      : RpcUnreachableFailure('127.0.0.1:$port');
+});
 
 /// Watched descriptors as reported by the node. Left(failure) is a normal
 /// state (node stopped), so it is data, not an AsyncError.
@@ -38,6 +65,10 @@ class WalletController extends AsyncNotifier<Either<Failure, WatchedList>> {
   @override
   Future<Either<Failure, WatchedList>> build() async {
     ref.onDispose(() => _recheck?.cancel());
+    // Rebuilt when the gate opens or closes.
+    if (ref.watch(walletNodeGateProvider) case final blocked?) {
+      return Left(blocked);
+    }
     final listed = await ref.watch(walletRepositoryProvider).listDescriptors();
     return _apply(const WatchedList([]), listed);
   }
@@ -55,6 +86,10 @@ class WalletController extends AsyncNotifier<Either<Failure, WatchedList>> {
   }
 
   Future<void> reload() async {
+    if (ref.read(walletNodeGateProvider) case final blocked?) {
+      state = AsyncData(Left(blocked));
+      return;
+    }
     final previous = state.value?.toNullable() ?? const WatchedList([]);
     final listed = await _repo.listDescriptors();
     if (!ref.mounted) return;
@@ -74,6 +109,9 @@ class WalletController extends AsyncNotifier<Either<Failure, WatchedList>> {
     if (validName case Left(:final value)) return Left(value);
     final checked = DescriptorInput.parse(raw);
     if (checked case Left(:final value)) return Left(value);
+    if (ref.read(walletNodeGateProvider) case final blocked?) {
+      return Left(blocked);
+    }
     final network = ref.read(settingsControllerProvider).network;
     final parsed = ref
         .read(descriptorParserProvider)
@@ -101,8 +139,12 @@ class WalletController extends AsyncNotifier<Either<Failure, WatchedList>> {
     return const Right(unit);
   }
 
-  Future<Either<Failure, Unit>> rescan({int? fromHeight}) =>
-      _repo.rescan(fromHeight: fromHeight);
+  Future<Either<Failure, Unit>> rescan({int? fromHeight}) async {
+    if (ref.read(walletNodeGateProvider) case final blocked?) {
+      return Left(blocked);
+    }
+    return _repo.rescan(fromHeight: fromHeight);
+  }
 }
 
 /// Wallet names and removals (app-side; florestad has neither).

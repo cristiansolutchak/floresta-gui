@@ -13,33 +13,60 @@ import '../../node/presentation/node_controller.dart';
 import '../../settings/domain/bitcoin_network.dart';
 import '../../settings/presentation/settings_controller.dart';
 import '../domain/address_activity.dart';
+import '../domain/filter_download.dart';
 import '../domain/wallet_account.dart';
 import '../domain/wallet_labels.dart';
 import '../domain/wallet_state.dart';
 import '../domain/watched_list.dart';
 import 'amount_format.dart';
+import 'filter_download_controller.dart';
 import 'wallet_controller.dart';
 import 'wallet_rescan_controller.dart';
 import 'wallet_sync_controller.dart';
 
-/// Scheduled, started or abandoned rescans.
+/// "block 512,000 of 977,118 (8%)", from the node's own log.
+String _filterProgress(FilterDownloadStatus f) {
+  final last = f.progress.lastHeight;
+  final tip = f.chainHeight;
+  if (last == null || tip == null) return '';
+  final pct = switch (f.fraction) {
+    final v? => ' (${(v * 100).floor()}%)',
+    null => '',
+  };
+  return 'Block ${formatInt(last)} of ${formatInt(tip)}$pct.';
+}
+
+/// Scheduled, started or abandoned rescans, and the filter download they
+/// depend on.
 class _RescanNotice extends ConsumerWidget {
   const _RescanNotice();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = ref.watch(walletRescanProvider);
+    final filters = ref.watch(filterDownloadStatusProvider);
     final from = r.from == null
         ? 'the start of the block filters'
         : 'block ${r.from}';
+    final waiting = switch (r.filterWait) {
+      FilterWait.none =>
+        'It starts automatically once the node has been synced for a '
+            'minute.',
+      FilterWait.downloading =>
+        'It waits until the node has downloaded its block filters, because '
+            'a rescan before that would miss transactions. '
+            '${_filterProgress(filters)}',
+      FilterWait.notStarted =>
+        'The chain is synced, but the node has not started downloading '
+            'block filters yet. The rescan waits for them, for up to an '
+            'hour, so it does not miss transactions.',
+    };
     final Widget? notice = r.owed
         ? Notice(
             tone: Tone.info,
             icon: Icons.schedule,
             title: 'Rescan scheduled',
-            message:
-                'Searches from $from. It starts automatically once the node '
-                'has been synced for a minute.',
+            message: 'Searches from $from. $waiting',
             action: TextButton(
               onPressed: () => ref.read(walletRescanProvider.notifier).cancel(),
               child: const Text('Cancel'),
@@ -50,6 +77,16 @@ class _RescanNotice extends ConsumerWidget {
             tone: Tone.warning,
             title: 'Rescan not started',
             message: r.gaveUp!,
+          )
+        : filters.downloading
+        ? Notice(
+            tone: Tone.info,
+            icon: Icons.downloading,
+            title: 'Downloading block filters',
+            message:
+                'The wallet finds its transactions with these filters. '
+                'Until they reach the chain tip, balances and history can be '
+                'incomplete. ${_filterProgress(filters)}',
           )
         : r.startedAt != null
         ? Notice(
@@ -237,10 +274,13 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         ref.read(nodeReadinessProvider).stage == ReadinessStage.ready;
     showMessage(
       context,
-      synced
-          ? 'Rescan scheduled. It starts within a minute.'
-          : 'Rescan scheduled. It starts automatically once the node has '
-                'synced.',
+      !synced
+          ? 'Rescan scheduled. It starts automatically once the node has '
+                'synced.'
+          : ref.read(filterDownloadStatusProvider).downloading
+          ? 'Rescan scheduled. It starts once the node has downloaded its '
+                'block filters.'
+          : 'Rescan scheduled. It starts within a minute.',
     );
   }
 }
@@ -556,8 +596,10 @@ class _ImportDescriptorDialogState
           children: [
             const Text(
               'Paste a public output descriptor exported from your wallet, '
-              'for example wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*). '
-              'Floresta tracks the first 100 addresses of each keychain.',
+              'for example wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*), or '
+              'the zpub or ypub your wallet shows (Electrum: Wallet → '
+              'Information). Floresta tracks the first 100 addresses of each '
+              'keychain.',
             ),
             const SizedBox(height: 14),
             TextField(

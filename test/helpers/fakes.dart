@@ -83,6 +83,15 @@ class FakeNodeRpcRepository implements NodeRpcRepository {
     stopRequests++;
     return const Right(unit);
   }
+
+  /// `getrpcinfo`'s `logpath`. Unknown by default, so a node that answers
+  /// is used as before unless a test sets where it writes.
+  Either<Failure, String> logPath = const Left(
+    RpcUnreachableFailure('127.0.0.1:38332'),
+  );
+
+  @override
+  Future<Either<Failure, String>> getLogPath() async => logPath;
 }
 
 class FakeProcessManager implements NodeProcessManager {
@@ -106,8 +115,13 @@ class FakeProcessManager implements NodeProcessManager {
   /// Daemon output the app shows (Logs screen).
   @override
   List<LogLine> logs = const [];
+  final _lines = StreamController<LogLine>.broadcast();
   @override
-  Stream<LogLine> get logLines => const Stream.empty();
+  Stream<LogLine> get logLines => _lines.stream;
+
+  /// One line of daemon output, as florestad would print it.
+  void emitLine(String text) =>
+      _lines.add(LogLine(DateTime(2026), LogSource.stdout, text));
 
   @override
   Future<Either<Failure, Unit>> start({
@@ -137,7 +151,10 @@ class FakeProcessManager implements NodeProcessManager {
   }
 
   @override
-  Future<void> dispose() => _states.close();
+  Future<void> dispose() async {
+    await _states.close();
+    await _lines.close();
+  }
 }
 
 /// Returns scripted facts instead of probing this machine.

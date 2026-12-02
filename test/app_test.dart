@@ -1171,6 +1171,59 @@ void main() {
     );
   });
 
+  // A user's report (2026-11): a second Debian account saw the first
+  // account's watch-only descriptors, because its node, still running,
+  // answered on the shared 127.0.0.1 RPC port.
+  testWidgets('another account\'s node on the port is neither used nor '
+      'stopped', (tester) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()))
+      ..rpc.logPath = const Right('/home/b/.floresta/debug.log')
+      ..wallet.descriptors = const Right(['wpkh(other-account)']);
+    await h.pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FlorestaApp)),
+    );
+    final status = container.read(nodeControllerProvider);
+    expect(status.api, ApiReachability.foreign);
+    expect(status.foreignDataDir, '/home/b/.floresta');
+    expect(status.chain, isNull, reason: 'its chain is not shown either');
+    expect(find.text('Port in use'), findsWidgets);
+    expect(find.text('Started outside this app'), findsNothing);
+
+    final listed = await container.read(walletDescriptorsProvider.future);
+    expect(listed.isLeft(), isTrue, reason: 'its descriptors are not listed');
+
+    final stopped = await container
+        .read(nodeControllerProvider.notifier)
+        .stop();
+    expect(stopped.isLeft(), isTrue);
+    expect(h.rpc.stopRequests, 0, reason: 'no stop RPC reaches it');
+    final started = await container
+        .read(nodeControllerProvider.notifier)
+        .start();
+    expect(started.isLeft(), isTrue);
+    expect(h.manager.starts, isEmpty);
+  });
+
+  testWidgets('a node that writes to this user\'s data folder is used', (
+    tester,
+  ) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()))
+      // Mainnet default for HOME=/Users/a.
+      ..rpc.logPath = const Right('/Users/a/.floresta/debug.log');
+    await h.pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FlorestaApp)),
+    );
+    expect(
+      container.read(nodeControllerProvider).api,
+      ApiReachability.reachable,
+    );
+    expect(find.text('Started outside this app'), findsOneWidget);
+  });
+
   testWidgets('shows sync state from the node API', (tester) async {
     final h = _Harness()
       ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
@@ -1300,6 +1353,31 @@ void main() {
     expect(find.textContaining('1 wallet · 2 descriptors'), findsOneWidget);
     // Named with the suggestion when the user keeps it.
     expect(find.textContaining('Wallet 1'), findsWidgets);
+  });
+
+  // A user had to convert their Electrum zpub to an xpub by hand (2026-11).
+  testWidgets('importing a bare zpub watches its native SegWit branches', (
+    tester,
+  ) async {
+    // BIP-84 test vector, account 0 (public key only).
+    const zpub =
+        'zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs';
+    const xpub =
+        'xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V';
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester);
+    await tester.tap(find.text('Wallet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add descriptor'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Descriptor'), zpub);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(h.wallet.loaded, hasLength(2));
+    expect(h.wallet.loaded[0], startsWith('wpkh($xpub/0/*)#'));
+    expect(h.wallet.loaded[1], startsWith('wpkh($xpub/1/*)#'));
+    expect(h.wallet.loaded.join(), isNot(contains('zpub')));
   });
 
   Future<void> addWallet(WidgetTester tester, {required String name}) async {

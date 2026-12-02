@@ -8,6 +8,7 @@ import '../../settings/domain/bitcoin_network.dart';
 import '../domain/wallet_account.dart';
 import '../domain/wallet_sync_ports.dart';
 import 'descriptor_checksum.dart';
+import 'slip132.dart';
 
 /// Parser for the single-key descriptor subset the wallet supports.
 ///
@@ -33,10 +34,10 @@ class SingleSigDescriptorParser implements DescriptorParser {
     if (secret != null) return Left(SecretMaterialRejectedFailure(secret));
 
     final hash = text.indexOf('#');
-    final body = hash < 0 ? text : text.substring(0, hash);
+    final written = hash < 0 ? text : text.substring(0, hash);
     if (hash >= 0) {
       final given = text.substring(hash + 1);
-      if (given != DescriptorChecksum.compute(body)) {
+      if (given != DescriptorChecksum.compute(written)) {
         return const Left(
           ValidationFailure(
             'The descriptor checksum is wrong.',
@@ -45,6 +46,12 @@ class SingleSigDescriptorParser implements DescriptorParser {
         );
       }
     }
+    // A ypub/zpub (alone or inside a descriptor) becomes the xpub/tpub
+    // florestad accepts; the checksum was checked on what was written, and
+    // a new one is computed below for what is sent.
+    final normalized = Slip132.normalize(written);
+    if (normalized case Left(:final value)) return Left(value);
+    final body = normalized.getOrElse((_) => written);
 
     final (type, inner) = switch (body) {
       _ when body.startsWith('sh(wpkh(') && body.endsWith('))') => (

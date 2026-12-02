@@ -17,6 +17,10 @@ abstract interface class NodeRpcRepository {
   /// Seconds since florestad's RPC server started.
   Future<Either<Failure, Duration>> getUptime();
 
+  /// The node's log file path, `logpath` from `getrpcinfo`; florestad sets
+  /// it to `<datadir>/debug.log` (see `NodeOwnership`).
+  Future<Either<Failure, String>> getLogPath();
+
   /// Asks florestad to shut down gracefully (`stop`).
   Future<Either<Failure, Unit>> requestStop();
 
