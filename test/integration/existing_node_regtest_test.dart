@@ -122,7 +122,7 @@ void main() {
 
       Future<(String, int)> run(String bind) async {
         final port = await _freePort();
-        final container = 'floresta-desktop-test-${bind.replaceAll('.', '')}';
+        final container = 'floresta-gui-test-${bind.replaceAll('.', '')}';
         await Process.run(docker!, ['rm', '-f', container]);
         final r = await Process.run(docker, [
           'run',
