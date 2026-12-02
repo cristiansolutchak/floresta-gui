@@ -56,6 +56,9 @@ abstract final class StatusLabels {
     if (s.preparing) {
       return (label: 'Preparing', caption: null, tone: Tone.warning);
     }
+    if (s.api == ApiReachability.foreign && !s.process.isActive) {
+      return (label: 'Port in use', caption: null, tone: Tone.warning);
+    }
     if (s.api != ApiReachability.reachable) {
       return switch (s.process) {
         ProcessStarting() || ProcessRunning() || ProcessAdopted() => (
@@ -148,6 +151,11 @@ abstract final class StatusLabels {
       label: 'Not reachable',
       caption: null,
       tone: Tone.neutral,
+    ),
+    ApiReachability.foreign => (
+      label: 'Another node',
+      caption: 'Answers on this port with a different data folder; not used.',
+      tone: Tone.warning,
     ),
   };
 

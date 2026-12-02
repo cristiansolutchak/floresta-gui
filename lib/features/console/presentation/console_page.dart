@@ -8,6 +8,8 @@ import '../../../core/errors/failure.dart';
 import '../../../core/security/sensitive_data.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/dash.dart';
+import '../../node/domain/node_ownership.dart';
+import '../../node/domain/node_status.dart';
 import '../../node/presentation/node_controller.dart';
 import '../../settings/presentation/settings_controller.dart';
 import '../data/console_repositories.dart';
@@ -105,6 +107,23 @@ class _ConsolePageState extends ConsumerState<ConsolePage> {
       setState(
         () =>
             _answer = _Error(SecretMaterialRejectedFailure(why), Duration.zero),
+      );
+      return;
+    }
+    // Another account's node answers on the shared port: neither read its
+    // wallets nor control it from here.
+    final node = ref.read(nodeControllerProvider);
+    if (node.api == ApiReachability.foreign && !node.process.isActive) {
+      setState(
+        () => _answer = _Error(
+          ProcessStateFailure(
+            NodeOwnership.foreignMessage(
+              dataDir: node.foreignDataDir,
+              port: ref.read(settingsControllerProvider).effectiveRpcPort,
+            ),
+          ),
+          Duration.zero,
+        ),
       );
       return;
     }
