@@ -17,7 +17,7 @@ abstract final class SyncMethodLabels {
           'Downloads a hints file, then processes every block from the '
               'first one in parallel from ordinary peers, without Utreexo '
               'proofs. Utreexo proofs take over for the most recent blocks. '
-              'Measured on signet: 320,000 blocks in 16 minutes.',
+              '${_swiftSyncTime(network)}',
         SyncMethod.fastStart =>
           'Starts from the chain state built into Floresta at block '
               '${formatInt(network.assumeUtreexoHeight)}, so the node is '
@@ -27,6 +27,15 @@ abstract final class SyncMethodLabels {
           'Checks every block from the first one with Utreexo proofs. Few '
               'peers serve them, so this can take days.',
       };
+
+  /// What to expect. Swift Sync saves validation work, not downloading: the
+  /// signet figure must never be shown for mainnet, where the chain is three
+  /// times longer and its blocks far larger.
+  static String _swiftSyncTime(BitcoinNetwork network) =>
+      network == BitcoinNetwork.signet
+      ? 'Measured on signet: 320,000 blocks in 16 minutes.'
+      : 'It still downloads every block, hundreds of gigabytes on mainnet, '
+            'so expect many hours, mostly limited by your connection speed.';
 
   /// Why [m] cannot be chosen, or null when it can.
   static String? unavailable(
