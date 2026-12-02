@@ -4,7 +4,7 @@
 # build, served by its headless server, which runs florestad in the same
 # container. One image per architecture (linux/amd64, linux/arm64):
 #
-#   docker buildx build --platform linux/amd64,linux/arm64 -t floresta-desktop .
+#   docker buildx build --platform linux/amd64,linux/arm64 -t floresta-gui .
 #
 # The web build and the server are compiled once, on the build machine; the
 # server is cross-compiled for the target. florestad comes from the signed

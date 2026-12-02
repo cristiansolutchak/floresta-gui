@@ -4,7 +4,7 @@ services:
   app_proxy:
     environment:
       # <app-id>_<service>_1
-      APP_HOST: floresta-desktop_web_1
+      APP_HOST: floresta_web_1
       APP_PORT: 8080
 
   web:

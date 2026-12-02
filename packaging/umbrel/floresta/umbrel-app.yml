@@ -1,5 +1,5 @@
 manifestVersion: 1
-id: floresta-desktop
+id: floresta
 name: Floresta
 tagline: A lightweight Bitcoin node with Utreexo
 icon: https://raw.githubusercontent.com/cristiansolutchak/floresta-gui/main/assets/app-icon/app-icon-256.png
