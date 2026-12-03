@@ -19,6 +19,41 @@ String _message(
 );
 
 void main() {
+  group('bannerHeadline', () {
+    test('says the state in plain words, not an all-caps code', () {
+      expect(bannerHeadline('Syncing'), 'Your node is synchronizing');
+      expect(bannerHeadline('Synced'), 'Your node is synchronized');
+      expect(bannerHeadline('Stalled'), 'Sync needs attention');
+      expect(bannerHeadline('Stopped'), 'Your node is stopped');
+      expect(bannerHeadline('Error'), 'Your node stopped unexpectedly');
+    });
+
+    test('every state the banner can show has its own headline', () {
+      const labels = [
+        'Syncing',
+        'Synced',
+        'Behind',
+        'Stalled',
+        'Stopped',
+        'Starting',
+        'Stopping',
+        'Preparing',
+        'Port in use',
+        'Wrong network',
+        'Error',
+      ];
+      final headlines = {for (final l in labels) bannerHeadline(l)};
+      expect(headlines, hasLength(labels.length));
+      for (final l in labels) {
+        expect(bannerHeadline(l), isNot(l));
+      }
+    });
+
+    test('an unknown label is shown as it is', () {
+      expect(bannerHeadline('Something new'), 'Something new');
+    });
+  });
+
   group('bannerMessage (Overview and Sync share it)', () {
     test('"leave it running in the background" only while syncing', () {
       const background = 'leave it running in the background';

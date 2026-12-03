@@ -109,8 +109,12 @@ enum BitcoinNetwork {
     signet =>
       'A public test network with worthless coins. Good for trying '
           'things out.',
-    testnet4 => 'The current public test network.',
-    regtest => 'A private local network for development.',
+    testnet4 =>
+      'The current public test network, with worthless coins. For testing '
+          'software against a busy chain.',
+    regtest =>
+      'A private local network for development, with no public peers. '
+          'Coins have no value.',
   };
 
   static BitcoinNetwork? fromCliValue(String value) {

@@ -171,6 +171,9 @@ class _SyncCard extends ConsumerWidget {
     final b = ref.watch(verificationBreakdownProvider);
     final fraction = p?.fraction;
     final live = p?.step == SyncStep.live;
+    final meaning = p == null
+        ? 'Needs the node API'
+        : fractionMeaning(p, snapshotApplied: b?.snapshotApplied ?? false);
     return DashCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -185,27 +188,19 @@ class _SyncCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 24),
-          Tooltip(
-            message: p == null
-                ? 'Needs the node API'
-                : fractionMeaning(
-                    p,
-                    snapshotApplied: b?.snapshotApplied ?? false,
-                  ),
-            child: Text(
-              fraction == null ? '—' : formatPercent1(fraction),
-              style: DashText.big(context),
-            ),
+          Text(
+            fraction == null ? '—' : formatPercent1(fraction),
+            style: DashText.big(context),
           ),
+          // What the percentage counts, said on screen, not only in a
+          // tooltip.
+          Text(meaning, style: DashText.body(context)),
           const SizedBox(height: 16),
           if (fraction != null && p != null)
             DashBar(
               fraction: fraction,
               color: live ? t.successDot : t.warning,
-              label: fractionMeaning(
-                p,
-                snapshotApplied: b?.snapshotApplied ?? false,
-              ),
+              label: meaning,
             )
           else
             const SizedBox(height: 12),
@@ -249,7 +244,8 @@ class BackfillCard extends ConsumerWidget {
     final status = ref.watch(nodeControllerProvider);
     final b = ref.watch(verificationBreakdownProvider);
     final snapshot = settings.snapshotHeight;
-    final (state, text) = !settings.usesAssumeUtreexo || snapshot == 0
+    final applies = settings.usesAssumeUtreexo && snapshot > 0;
+    final (state, text) = !applies
         ? (
             'Not needed',
             settings.syncMethod == SyncMethod.swiftSync
@@ -279,7 +275,7 @@ class BackfillCard extends ConsumerWidget {
                 'the background to improve security over time. Floresta '
                 '0.9.1 does not report how far it has got.',
           );
-    final tag = !settings.usesAssumeUtreexo || snapshot == 0
+    final tag = !applies
         ? const DashTag('Mode: not needed', large: true)
         : settings.backfill
         ? const DashTag(
@@ -288,9 +284,11 @@ class BackfillCard extends ConsumerWidget {
             large: true,
           )
         : const DashTag('Mode: OFF', large: true);
+    // Backfill is its own process, not a later stage of the sync above.
     const help =
-        'Backfill allows you to use the wallet immediately while full '
-        'validation happens later.';
+        'Backfill is separate from sync. It only re-checks the history this '
+        'node accepted from the Utreexo snapshot; the node and your wallets '
+        'work while it runs.';
 
     return DashCard(
       child: Column(
@@ -301,7 +299,7 @@ class BackfillCard extends ConsumerWidget {
             title: detailed
                 ? 'Background Backfill${state == 'Running' ? ' Active' : ''}'
                 : 'Backfill',
-            subtitle: detailed
+            subtitle: detailed && applies
                 ? 'Validating historical blocks in the background to improve '
                       'security over time.'
                 : null,
@@ -312,8 +310,8 @@ class BackfillCard extends ConsumerWidget {
           const SizedBox(height: 8),
           Text(text, style: DashText.body(context)),
           if (detailed) const SizedBox(height: 8) else const Spacer(),
-          const DashDivider(),
-          const DashHelpBox(help),
+          // Only where there is snapshot history to re-check.
+          if (applies) ...[const DashDivider(), const DashHelpBox(help)],
         ],
       ),
     );
@@ -355,8 +353,16 @@ class _PeersCard extends ConsumerWidget {
             asset: DashIcons.peers,
             title: 'Network Peers',
             trailing: DashTag(
-              counts == null ? 'No data' : '${counts.total} Connected',
-              tone: counts == null ? DashTone.neutral : DashTone.info,
+              switch (counts?.total) {
+                null => 'No data',
+                0 => 'No peers',
+                final n => '$n Connected',
+              },
+              tone: switch (counts?.total) {
+                null => DashTone.neutral,
+                0 => DashTone.warning,
+                _ => DashTone.info,
+              },
               large: true,
             ),
           ),
@@ -387,6 +393,9 @@ class _PeersCard extends ConsumerWidget {
   }
 }
 
+/// Service states: Disabled (never turned on), Enabled (configured, node
+/// not running), Checking, Ready (answering, with its endpoint) or an
+/// error. An endpoint is shown only once something answers there.
 class _ServicesCard extends ConsumerWidget {
   const _ServicesCard();
 
@@ -401,7 +410,8 @@ class _ServicesCard extends ConsumerWidget {
       ElectrumCheck.unreachable => ('Not answering', DashTone.warning),
       ElectrumCheck.wrongNetwork => ('Wrong network', DashTone.danger),
       ElectrumCheck.unknown when up => ('Checking', DashTone.neutral),
-      ElectrumCheck.unknown => ('Off', DashTone.disabled),
+      // Configured, but nothing listens while the node is down.
+      ElectrumCheck.unknown => ('Enabled', DashTone.disabled),
     };
     return DashCard(
       child: Column(
@@ -416,21 +426,21 @@ class _ServicesCard extends ConsumerWidget {
           const SizedBox(height: 8),
           DashServiceRow(
             name: 'Wallet-Watch',
-            status: up ? 'Ready' : 'Off',
+            status: up ? 'Ready' : 'Enabled',
             tone: up ? DashTone.success : DashTone.disabled,
           ),
           const SizedBox(height: 8),
           // Always loopback and unauthenticated; never exposed.
           DashServiceRow(
             name: 'RPC (local only)',
-            status: up ? '127.0.0.1:${settings.effectiveRpcPort}' : 'Off',
+            status: up ? '127.0.0.1:${settings.effectiveRpcPort}' : 'Enabled',
             tone: up ? DashTone.neutral : DashTone.disabled,
           ),
           const SizedBox(height: 8),
           // This app never enables florestad's metrics endpoint.
           const DashServiceRow(
             name: 'Metrics (Prometheus)',
-            status: 'Off',
+            status: 'Disabled',
             tone: DashTone.disabled,
           ),
           const Spacer(),

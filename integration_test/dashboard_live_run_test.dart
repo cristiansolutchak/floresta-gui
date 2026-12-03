@@ -286,9 +286,12 @@ void main() {
       final overview = await compare('overview');
       // A node waiting on Utreexo peers for long is "Stalled"; both are
       // real states of a syncing node.
-      final banner = _texts(tester).firstWhere((t) => t.startsWith('Status: '));
+      const syncing = 'Your node is synchronizing';
+      const stalled = 'Sync needs attention';
+      final banner = _texts(
+        tester,
+      ).firstWhere((t) => t == syncing || t == stalled);
       _step('banner: $banner');
-      expect(banner, anyOf('Status: SYNCING', 'Status: STALLED'));
       expect(find.text('Phase: Blocks'), findsOneWidget);
       // Narrow windows (below 860 px for the header) hide the height there
       // by design; when it is shown it must be the node's.

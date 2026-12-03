@@ -154,7 +154,7 @@ void main() {
       expect(exe, startsWith('${temp.path}/app'));
 
       await tap('Continue');
-      await waitFor(find.text('Choose a network'));
+      await waitFor(find.text('Choose your Bitcoin network'));
       if (find.text('Regtest').evaluate().isEmpty) {
         await tap('Test networks (advanced)');
       }
@@ -165,7 +165,7 @@ void main() {
       await tap('Next');
       await tap('Review configuration');
       await _screenshot('03-review', tester);
-      await tap('Finish');
+      await tap('Start Floresta');
 
       final end = DateTime.now().add(const Duration(seconds: 60));
       while (container.read(nodeControllerProvider).api !=
