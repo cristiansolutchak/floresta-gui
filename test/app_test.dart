@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:floresta_gui/app/app.dart';
 import 'package:floresta_gui/app/licenses.dart';
+import 'package:floresta_gui/app/router/app_router.dart';
 import 'package:floresta_gui/core/build_flavor.dart';
 import 'package:floresta_gui/core/errors/failure.dart';
 import 'package:floresta_gui/core/logging/log_buffer.dart';
@@ -630,6 +631,26 @@ void main() {
     );
     expect(install.center.dx, moreOrLessEquals(640, epsilon: 1));
     expect(install.width, welcomeWidth);
+  });
+
+  testWidgets('a set-up app never reopens the wizard (browser Back, links)', (
+    tester,
+  ) async {
+    await _Harness().pump(tester);
+    final router = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    ).read(appRouterProvider);
+    for (final path in [
+      '/onboarding/setup',
+      '/onboarding/install',
+      '/welcome',
+    ]) {
+      router.go(path);
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, '/node', reason: path);
+      expect(find.text('Choose your Bitcoin network'), findsNothing);
+      expect(find.text('Welcome to Floresta'), findsNothing);
+    }
   });
 
   testWidgets('Resetting settings brings the wizard back', (tester) async {

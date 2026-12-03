@@ -50,7 +50,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         return onboarded ? '/node' : '/onboarding/setup';
       }
       if (!onboarded && !inOnboarding) return '/welcome';
-      if (onboarded && state.matchedLocation == '/welcome') return '/node';
+      // Once set up, the welcome and setup screens are gone: the browser's
+      // Back button (web, Umbrel) or an old link must not reopen the wizard
+      // over a configured node. Settings and Reset change things from here.
+      if (onboarded && inOnboarding) return '/node';
       return null;
     },
     routes: [
