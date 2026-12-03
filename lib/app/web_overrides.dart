@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 
 import '../core/electrum/web_socket_line_channel.dart';
 import '../core/platform/capabilities.dart';
+import '../core/platform/host_platform.dart';
 import '../core/providers.dart';
 import '../core/remote/server_api.dart';
 import '../core/remote/server_client.dart';
@@ -22,7 +23,9 @@ import '../features/wallet/presentation/wallet_sync_controller.dart';
 /// differ from the desktop app; every screen and controller is shared.
 Future<List<Override>> webOverrides(AppServerClient server) async {
   final preferences = await RemotePreferencesStore.load(server);
+  final host = await serverHostDescription(server);
   return [
+    hostDescriptionProvider.overrideWithValue(host),
     platformCapabilitiesProvider.overrideWithValue(
       const PlatformCapabilities(localNode: false),
     ),
@@ -59,3 +62,24 @@ Future<List<Override>> webOverrides(AppServerClient server) async {
     ),
   ];
 }
+
+/// What the app's server runs on, for Diagnostics. A server too old to say
+/// is still usable, so this never fails.
+Future<String> serverHostDescription(AppServerClient server) async {
+  try {
+    final body = await server.getJson(ServerApi.host);
+    if (body['platform'] case final Map<String, Object?> p) {
+      final host = body['host'];
+      return describeHost(
+        HostPlatform.fromJson(p),
+        viaServer: true,
+        host: host is String ? host : null,
+      );
+    }
+  } on Object {
+    // Below.
+  }
+  return unknownServerHost;
+}
+
+const unknownServerHost = 'Web app (server platform unknown)';

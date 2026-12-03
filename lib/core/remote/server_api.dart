@@ -16,6 +16,9 @@ abstract final class ServerApi {
   static const peerProbe = '/api/p2p/probe';
   static const resolveHost = '/api/dns/resolve';
 
+  /// `{"platform": {os, arch}, "host": "Umbrel" | null}`.
+  static const host = '/api/host';
+
   /// `/api/wallet-store/<network>/<account id>`.
   static const walletStore = '/api/wallet-store';
 

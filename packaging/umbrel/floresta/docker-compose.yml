@@ -13,5 +13,8 @@ services:
     restart: on-failure
     # The server asks florestad to stop and escalates after 30 s, 15 s and 5 s.
     stop_grace_period: 1m
+    environment:
+      # Shown as the platform in the app's Diagnostics.
+      FLORESTA_HOST_LABEL: Umbrel
     volumes:
       - ${APP_DATA_DIR}/data:/data
