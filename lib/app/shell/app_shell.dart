@@ -250,7 +250,7 @@ class _Sidebar extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _SidebarLogo(iconsOnly: iconsOnly),
+                        TitleBarArea(child: _SidebarLogo(iconsOnly: iconsOnly)),
                         SizedBox(height: short ? 16 : 32),
                         for (final d in _visibleDestinations(ref))
                           _NavItem(
@@ -638,132 +638,145 @@ class _HeaderBar extends ConsumerWidget {
       ),
     );
 
-    return Container(
-      height: 82,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
-      decoration: BoxDecoration(
-        color: t.surface,
-        border: Border(bottom: BorderSide(color: t.border)),
-      ),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          // Below these widths the figures would show only as ellipses.
-          final showHeight = c.maxWidth >= 760;
-          final showBehind = c.maxWidth >= 900;
-          // Narrow windows: the actions become icons (with tooltips, so they
-          // stay labelled) rather than pushing past the edge.
-          final iconActions = c.maxWidth < 760;
-          Future<void> copyEndpoint() async {
-            await Clipboard.setData(ClipboardData(text: endpoint));
-            if (context.mounted) showMessage(context, 'Copied $endpoint');
-          }
+    // Stands in for the macOS title bar: a double-click zooms the window.
+    return TitleBarArea(
+      child: Container(
+        height: 82,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(bottom: BorderSide(color: t.border)),
+        ),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            // Below these widths the figures would show only as ellipses.
+            final showHeight = c.maxWidth >= 760;
+            final showBehind = c.maxWidth >= 900;
+            // Narrow windows: the actions become icons (with tooltips, so they
+            // stay labelled) rather than pushing past the edge.
+            final iconActions = c.maxWidth < 760;
+            Future<void> copyEndpoint() async {
+              await Clipboard.setData(ClipboardData(text: endpoint));
+              if (context.mounted) showMessage(context, 'Copied $endpoint');
+            }
 
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: c.maxWidth * 0.3),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: DashText.title(context),
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: c.maxWidth * 0.3),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DashText.title(context),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 16),
-              Flexible(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    StatusSwap(
-                      stateKey: short.label,
-                      child: DashTag(
-                        short.label,
-                        tone: tone,
-                        leading: tone == DashTone.neutral
-                            ? null
-                            : statusGlyph(
-                                context,
-                                tone: tone,
-                                active: StatusLabels.isActive(short),
-                                size: 12,
-                                color: tone.colors(context).fg,
-                              ),
-                      ),
-                    ),
-                    if (showHeight && chain != null)
-                      meta(
-                        DashIcons.height,
-                        'Height: ${formatInt(chain.headerHeight)}',
-                      ),
-                    if (progress case final p?
-                        when showBehind && chain != null && p.behind > 0)
-                      meta(
-                        DashIcons.behindBy,
-                        'Behind by: ${p.tipIsEstimate ? '~' : ''}'
-                        '${formatCompact(p.behind)}',
-                      ),
-                    Container(
-                      width: 1,
-                      height: 32,
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      color: t.border,
-                    ),
-                    if (iconActions) ...[
-                      IconButton(
-                        tooltip: 'Copy Endpoint: $endpoint',
-                        onPressed: copyEndpoint,
-                        icon: DashSvg(
-                          DashIcons.copy,
-                          size: 20,
-                          color: t.textSecondary,
+                const SizedBox(width: 16),
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StatusSwap(
+                        stateKey: short.label,
+                        child: DashTag(
+                          short.label,
+                          tone: tone,
+                          leading: tone == DashTone.neutral
+                              ? null
+                              : statusGlyph(
+                                  context,
+                                  tone: tone,
+                                  active: StatusLabels.isActive(short),
+                                  size: 12,
+                                  color: tone.colors(context).fg,
+                                ),
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Logs',
-                        onPressed: () => context.go('/logs'),
-                        icon: DashSvg(
-                          DashIcons.logs,
-                          size: 20,
-                          color: t.textSecondary,
+                      if (showHeight && chain != null)
+                        meta(
+                          DashIcons.height,
+                          'Height: ${formatInt(chain.headerHeight)}',
                         ),
-                      ),
-                    ] else ...[
-                      DashButton(
-                        'Copy Endpoint',
+                      if (progress case final p?
+                          when showBehind && chain != null && p.behind > 0)
+                        meta(
+                          DashIcons.behindBy,
+                          'Behind by: ${p.tipIsEstimate ? '~' : ''}'
+                          '${formatCompact(p.behind)}',
+                        ),
+                      Container(
+                        width: 1,
                         height: 32,
-                        asset: DashIcons.copy,
-                        tooltip:
-                            'Copy the Electrum address for wallets: $endpoint',
-                        onPressed: copyEndpoint,
+                        margin: const EdgeInsets.symmetric(horizontal: 16),
+                        color: t.border,
                       ),
-                      const SizedBox(width: 8),
-                      DashButton(
-                        'Logs',
-                        height: 32,
-                        asset: DashIcons.logs,
-                        onPressed: () => context.go('/logs'),
+                      if (iconActions) ...[
+                        TitleBarControl(
+                          child: IconButton(
+                            tooltip: 'Copy Endpoint: $endpoint',
+                            onPressed: copyEndpoint,
+                            icon: DashSvg(
+                              DashIcons.copy,
+                              size: 20,
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        ),
+                        TitleBarControl(
+                          child: IconButton(
+                            tooltip: 'Logs',
+                            onPressed: () => context.go('/logs'),
+                            icon: DashSvg(
+                              DashIcons.logs,
+                              size: 20,
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ] else ...[
+                        TitleBarControl(
+                          child: DashButton(
+                            'Copy Endpoint',
+                            height: 32,
+                            asset: DashIcons.copy,
+                            tooltip:
+                                'Copy the Electrum address for wallets: $endpoint',
+                            onPressed: copyEndpoint,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TitleBarControl(
+                          child: DashButton(
+                            'Logs',
+                            height: 32,
+                            asset: DashIcons.logs,
+                            onPressed: () => context.go('/logs'),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 12),
+                      TitleBarControl(
+                        child: IconButton(
+                          tooltip: 'Settings',
+                          onPressed: () => context.go('/settings'),
+                          icon: DashSvg(
+                            DashIcons.gear,
+                            size: 24,
+                            color: t.textSecondary,
+                          ),
+                        ),
                       ),
                     ],
-                    const SizedBox(width: 12),
-                    IconButton(
-                      tooltip: 'Settings',
-                      onPressed: () => context.go('/settings'),
-                      icon: DashSvg(
-                        DashIcons.gear,
-                        size: 24,
-                        color: t.textSecondary,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }
