@@ -1,11 +1,16 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:floresta_gui/app/app.dart';
 import 'package:floresta_gui/app/licenses.dart';
 import 'package:floresta_gui/core/build_flavor.dart';
 import 'package:floresta_gui/core/errors/failure.dart';
 import 'package:floresta_gui/core/logging/log_buffer.dart';
+import 'package:floresta_gui/core/platform/app_paths.dart';
 import 'package:floresta_gui/core/platform/capabilities.dart';
 import 'package:floresta_gui/core/platform/host_platform.dart';
 import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/preferences_store.dart';
 import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/console/domain/console_repository.dart';
 import 'package:floresta_gui/features/console/presentation/console_providers.dart';
@@ -28,8 +33,10 @@ import 'package:floresta_gui/features/node/domain/utreexo_peer.dart';
 import 'package:floresta_gui/features/node/presentation/node_controller.dart';
 import 'package:floresta_gui/features/node/presentation/utreexo_peer_controller.dart';
 import 'package:floresta_gui/features/onboarding/presentation/wizard_widgets.dart';
+import 'package:floresta_gui/features/settings/data/app_reset_service.dart';
 import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
 import 'package:floresta_gui/features/settings/domain/node_settings.dart';
+import 'package:floresta_gui/features/settings/presentation/reset_panel.dart';
 import 'package:floresta_gui/features/settings/presentation/settings_controller.dart';
 import 'package:floresta_gui/features/wallet/data/bip32_address_deriver.dart';
 import 'package:floresta_gui/features/wallet/data/wallet_sync_engine.dart';
@@ -662,6 +669,62 @@ void main() {
       );
       expect(button.onPressed, isNull, reason: label);
     }
+  });
+
+  testWidgets('a reset in progress shows it and blocks the other resets', (
+    tester,
+  ) async {
+    final service = _SlowResetService();
+    final h = _Harness()
+      ..extra.add(appResetServiceProvider.overrideWithValue(service));
+    await h.pump(tester);
+    await tester.tap(find.text('Settings').first);
+    await tester.pumpAndSettle();
+    final delete = find.text('Delete node data…');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete node data'));
+    await tester.pump();
+
+    // Running: the button says so and nothing else can start.
+    expect(find.text('Deleting…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    for (final label in ['Reset settings…', 'Remove Floresta…']) {
+      final button = tester.widget<OutlinedButton>(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byType(OutlinedButton),
+        ),
+      );
+      expect(button.onPressed, isNull, reason: label);
+    }
+    expect(service.deletes, 1);
+
+    service.finish.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Deleting…'), findsNothing);
+    expect(find.text('Delete node data…'), findsOneWidget);
+    expect(find.textContaining('Deleted 2 items'), findsOneWidget);
+  });
+
+  testWidgets('no node data to delete is said plainly, not as a failure', (
+    tester,
+  ) async {
+    final service = _SlowResetService()..plan = const [];
+    final h = _Harness()
+      ..extra.add(appResetServiceProvider.overrideWithValue(service));
+    await h.pump(tester);
+    await tester.tap(find.text('Settings').first);
+    await tester.pumpAndSettle();
+    final delete = find.text('Delete node data…');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pump();
+    expect(find.textContaining('There is no node data in'), findsOneWidget);
+    expect(find.text('Reset did not complete'), findsNothing);
+    expect(find.text('Delete the node data?'), findsNothing);
+    expect(service.deletes, 0);
   });
 
   testWidgets('Our node without Utreexo peers gets verified ones', (
@@ -1977,4 +2040,35 @@ class _FakeConsole implements ConsoleRepository {
     String method,
     List<Object?> params,
   ) async => Right(answer(method, params));
+}
+
+/// Reset service whose node-data delete waits for [finish], with a managed
+/// Floresta to remove, so a test can look at the panel mid-reset.
+class _SlowResetService extends AppResetService {
+  _SlowResetService()
+    : super(prefs: _UnusedPrefs(), paths: AppPaths(Directory.systemTemp));
+
+  final finish = Completer<void>();
+  List<String> plan = const ['chaindata', 'db'];
+  int deletes = 0;
+
+  @override
+  List<FileSystemEntity> get managedFloresta => [Directory.systemTemp];
+
+  @override
+  Either<Failure, List<String>> chainDataIn(String dataDir) => Right(plan);
+
+  @override
+  Future<Either<Failure, List<String>>> deleteChainData(String dataDir) async {
+    deletes++;
+    await finish.future;
+    return Right(plan);
+  }
+}
+
+/// The slow reset service never touches preferences.
+class _UnusedPrefs implements PreferencesStore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('not used');
 }
