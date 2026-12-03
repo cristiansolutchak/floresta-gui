@@ -10,6 +10,7 @@ import '../../node/domain/node_status.dart';
 import '../../node/presentation/node_controller.dart';
 import '../../wallet/presentation/wallet_rescan_controller.dart';
 import '../data/app_reset_service.dart';
+import '../domain/app_reset.dart';
 import 'settings_controller.dart';
 
 final appResetServiceProvider = Provider<AppResetService>(
@@ -21,11 +22,21 @@ final appResetServiceProvider = Provider<AppResetService>(
 
 /// Three separate resets, plus what uninstalling the app leaves.
 /// Every action needs the node stopped and an explicit confirmation.
-class ResetPanel extends ConsumerWidget {
+/// While one runs, all are disabled and the running one says so: deleting
+/// a mainnet chain state can take a while.
+class ResetPanel extends ConsumerStatefulWidget {
   const ResetPanel({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ResetPanel> createState() => _ResetPanelState();
+}
+
+class _ResetPanelState extends ConsumerState<ResetPanel> {
+  /// The reset in progress, if any.
+  ResetScope? _busy;
+
+  @override
+  Widget build(BuildContext context) {
     final service = ref.watch(appResetServiceProvider);
     final settings = ref.watch(settingsControllerProvider);
     final platform = ref.watch(hostPlatformProvider);
@@ -52,6 +63,8 @@ class ResetPanel extends ConsumerWidget {
       required String title,
       required String body,
       required String button,
+      required String busyLabel,
+      required ResetScope scope,
       required VoidCallback? onPressed,
       bool danger = false,
     }) => Padding(
@@ -76,8 +89,20 @@ class ResetPanel extends ConsumerWidget {
                     foregroundColor: context.colors.danger,
                   )
                 : null,
-            onPressed: onPressed,
-            child: Text(button),
+            onPressed: _busy == null ? onPressed : null,
+            child: _busy == scope
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(busyLabel),
+                    ],
+                  )
+                : Text(button),
           ),
         ],
       ),
@@ -103,9 +128,9 @@ class ResetPanel extends ConsumerWidget {
                 'shows the setup wizard again. Floresta and your node data '
                 'stay.',
             button: 'Reset settings…',
-            onPressed: nodeUp
-                ? null
-                : () => run(() => _resetSettings(context, ref, service)),
+            busyLabel: 'Resetting…',
+            scope: ResetScope.settings,
+            onPressed: nodeUp ? null : () => run(() => _resetSettings(service)),
           ),
           row(
             title: 'Remove the Floresta this app installed',
@@ -115,9 +140,11 @@ class ResetPanel extends ConsumerWidget {
                       'and neither is your node data.'
                 : 'This app has not installed Floresta on this computer.',
             button: 'Remove Floresta…',
+            busyLabel: 'Removing…',
+            scope: ResetScope.managedFloresta,
             onPressed: nodeUp || !managed
                 ? null
-                : () => run(() => _removeFloresta(context, ref, service)),
+                : () => run(() => _removeFloresta(service)),
           ),
           row(
             title: 'Delete node data for ${settings.network.label}',
@@ -126,10 +153,12 @@ class ResetPanel extends ConsumerWidget {
                 'wallet and the log in $dataDir. Floresta has to sync again, '
                 'and watched wallets must be added again.',
             button: 'Delete node data…',
+            busyLabel: 'Deleting…',
+            scope: ResetScope.chainData,
             danger: true,
             onPressed: nodeUp
                 ? null
-                : () => run(() => _deleteData(context, ref, service, dataDir)),
+                : () => run(() => _deleteData(service, dataDir)),
           ),
           const Divider(),
           const SizedBox(height: 12),
@@ -149,11 +178,17 @@ class ResetPanel extends ConsumerWidget {
     );
   }
 
-  Future<void> _resetSettings(
-    BuildContext context,
-    WidgetRef ref,
-    AppResetService service,
-  ) async {
+  /// Runs [work] as [scope]: the buttons stay disabled until it ends.
+  Future<T> _during<T>(ResetScope scope, Future<T> Function() work) async {
+    setState(() => _busy = scope);
+    try {
+      return await work();
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  Future<void> _resetSettings(AppResetService service) async {
     final ok = await confirm(
       context,
       title: 'Reset app settings?',
@@ -162,9 +197,9 @@ class ResetPanel extends ConsumerWidget {
           'setup wizard opens. Floresta and the node data are kept.',
       confirmLabel: 'Reset settings',
     );
-    if (!ok || !context.mounted) return;
-    final result = await service.resetSettings();
-    if (!context.mounted) return;
+    if (!ok || !mounted) return;
+    final result = await _during(ResetScope.settings, service.resetSettings);
+    if (!mounted) return;
     result.fold((f) => showFailure(context, f), (_) {
       ref
         ..invalidate(settingsControllerProvider)
@@ -174,11 +209,7 @@ class ResetPanel extends ConsumerWidget {
     });
   }
 
-  Future<void> _removeFloresta(
-    BuildContext context,
-    WidgetRef ref,
-    AppResetService service,
-  ) async {
+  Future<void> _removeFloresta(AppResetService service) async {
     final ok = await confirm(
       context,
       title: 'Remove the installed Floresta?',
@@ -188,27 +219,34 @@ class ResetPanel extends ConsumerWidget {
       confirmLabel: 'Remove Floresta',
       destructive: true,
     );
-    if (!ok || !context.mounted) return;
-    final result = await service.removeManagedFloresta();
-    if (!context.mounted) return;
+    if (!ok || !mounted) return;
+    final result = await _during(
+      ResetScope.managedFloresta,
+      service.removeManagedFloresta,
+    );
+    if (!mounted) return;
     result.fold((f) => showFailure(context, f), (_) {
       ref.invalidate(installationDetectionProvider);
       showMessage(context, 'The installed Floresta was removed.');
     });
   }
 
-  Future<void> _deleteData(
-    BuildContext context,
-    WidgetRef ref,
-    AppResetService service,
-    String dataDir,
-  ) async {
+  Future<void> _deleteData(AppResetService service, String dataDir) async {
     final plan = service.chainDataIn(dataDir);
     if (plan.getLeft().toNullable() case final f?) {
       showFailure(context, f);
       return;
     }
     final names = plan.getOrElse((_) => const []);
+    if (names.isEmpty) {
+      // Not an error: never created, or already deleted.
+      showMessage(
+        context,
+        'There is no node data in $dataDir to delete. Floresta creates it '
+        'again the next time it starts.',
+      );
+      return;
+    }
     final ok = await confirm(
       context,
       title: 'Delete the node data?',
@@ -222,9 +260,12 @@ class ResetPanel extends ConsumerWidget {
       confirmLabel: 'Delete node data',
       destructive: true,
     );
-    if (!ok || !context.mounted) return;
-    final result = await service.deleteChainData(dataDir);
-    if (!context.mounted) return;
+    if (!ok || !mounted) return;
+    final result = await _during(
+      ResetScope.chainData,
+      () => service.deleteChainData(dataDir),
+    );
+    if (!mounted) return;
     result.fold(
       (f) => showFailure(context, f),
       (deleted) => showMessage(

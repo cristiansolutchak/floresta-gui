@@ -26,9 +26,57 @@ void main() {
 
     test('deletes only known florestad entries that exist', () {
       expect(chainDataToDelete({'chaindata', 'signet', 'notes.txt', 'db'}), [
+        'db',
+        'chaindata',
+      ]);
+    });
+
+    test('classifies a data folder before anything is deleted', () {
+      expect(classifyDataFolder({'chaindata'}), DataFolderKind.floresta);
+      expect(
+        classifyDataFolder({'db', 'debug.log'}),
+        DataFolderKind.noChainState,
+      );
+      expect(classifyDataFolder({}), DataFolderKind.noChainState);
+      expect(
+        classifyDataFolder({'chaindata', 'chainstate'}),
+        DataFolderKind.bitcoinCore,
+      );
+      expect(classifyDataFolder({'bitcoin.conf'}), DataFolderKind.bitcoinCore);
+    });
+
+    test('master@3a47993 files go too; the Swift Sync hints stay', () {
+      // Seen in a mainnet data folder (2026-12-03). An empty
+      // .sync_node_state means "backfill finished" to florestad, so it must
+      // never outlive the chain state it belongs to.
+      expect(
+        chainDataToDelete({
+          'chaindata',
+          'cfilters',
+          'cfilters-index-v2',
+          'anchors.json',
+          '.sync_node_state',
+          'bitcoin.hints',
+          'signet',
+        }),
+        [
+          'cfilters',
+          'cfilters-index-v2',
+          'anchors.json',
+          '.sync_node_state',
+          'chaindata',
+        ],
+      );
+    });
+
+    test('chain state goes last, so an interrupted delete can be resumed', () {
+      final plan = chainDataToDelete({
         'chaindata',
         'db',
-      ]);
+        'snap.00000000000001D6',
+        'debug.log',
+      });
+      expect(plan.last, 'chaindata');
     });
 
     test('deletes the wallet database\'s Sled snapshots with it', () {
@@ -46,11 +94,11 @@ void main() {
           'snap.xyz',
         }),
         [
-          'chaindata',
           'db',
           'conf',
           'snap.00000000000001D6',
           'snap.0000000000000A10',
+          'chaindata',
         ],
       );
       expect(isSledSnapshot('snap.00000000000001d6'), isTrue);
@@ -125,7 +173,6 @@ void main() {
             .chainDataIn(base.path)
             .getOrElse((f) => fail('$f'));
         expect(plan, [
-          'chaindata',
           'blobs',
           'db',
           'cfilters',
@@ -133,6 +180,7 @@ void main() {
           'peers.json',
           'debug.log',
           'snap.00000000000001D6',
+          'chaindata',
         ]);
         final deleted = await service.deleteChainData(base.path);
         expect(deleted.getOrElse((f) => fail('$f')), plan);
@@ -160,9 +208,28 @@ void main() {
       expect(r.getLeft().toNullable(), isA<ResetFailure>());
       expect(Directory('${core.path}/chainstate').existsSync(), isTrue);
 
+      expect(
+        service.chainDataIn(core.path).getLeft().toNullable()?.message,
+        contains('Bitcoin Core'),
+      );
+    });
+
+    test('a folder with no chain state has nothing to delete', () async {
+      // Never created, or deleted already: not a failure (the "does not
+      // look like a Floresta data folder" error after a second click).
       final empty = Directory('${temp.path}/empty')..createSync();
-      expect(service.chainDataIn(empty.path).isLeft(), isTrue);
-      expect(service.chainDataIn('${temp.path}/missing').isLeft(), isTrue);
+      File('${empty.path}/my-notes.txt').writeAsStringSync('mine');
+      File('${empty.path}/bitcoin.hints').writeAsStringSync('hints');
+      expect(service.chainDataIn(empty.path).getOrElse((f) => fail('$f')), []);
+      expect(
+        service
+            .chainDataIn('${temp.path}/missing')
+            .getOrElse((f) => fail('$f')),
+        [],
+      );
+      final deleted = await service.deleteChainData(empty.path);
+      expect(deleted.getOrElse((f) => fail('$f')), isEmpty);
+      expect(File('${empty.path}/my-notes.txt').existsSync(), isTrue);
     });
   });
 }

@@ -55,26 +55,28 @@ class AppResetService {
     }
   }
 
-  /// What [deleteChainData] would remove from [dataDir], or a failure when
-  /// the folder is missing or is not recognisably Floresta's.
+  /// What [deleteChainData] would remove from [dataDir]: empty when there
+  /// is no node data there (never created, or already deleted), a failure
+  /// when the folder is Bitcoin Core's.
   Either<Failure, List<String>> chainDataIn(String dataDir) {
     final dir = Directory(dataDir);
-    if (!dir.existsSync()) {
-      return const Left(ResetFailure('There is no node data in this folder.'));
-    }
+    if (!dir.existsSync()) return const Right([]);
     final names = {
       for (final e in dir.listSync(followLinks: false))
         e.uri.pathSegments.where((s) => s.isNotEmpty).last,
     };
-    if (!looksLikeFlorestaData(names)) {
-      return Left(
+    return switch (classifyDataFolder(names)) {
+      DataFolderKind.floresta => Right(chainDataToDelete(names)),
+      DataFolderKind.noChainState => const Right([]),
+      DataFolderKind.bitcoinCore => Left(
         ResetFailure(
-          '$dataDir does not look like a Floresta data folder, so nothing '
-          'in it is removed.',
+          '$dataDir holds Bitcoin Core data, so nothing in it is removed.',
+          recovery:
+              'Choose Floresta\'s own data folder in Settings if this is '
+              'not it.',
         ),
-      );
-    }
-    return Right(chainDataToDelete(names));
+      ),
+    };
   }
 
   /// Deletes only the [florestadDataEntries] and Sled snapshots in
@@ -84,6 +86,7 @@ class AppResetService {
     final plan = chainDataIn(dataDir);
     if (plan case Left(:final value)) return Left(value);
     final names = plan.getOrElse((_) => const []);
+    // In order: `chaindata` goes last ([florestadDataEntries]).
     try {
       for (final n in names) {
         final path = '$dataDir${Platform.pathSeparator}$n';
