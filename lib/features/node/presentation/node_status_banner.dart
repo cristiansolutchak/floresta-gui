@@ -64,7 +64,24 @@ String bannerMessage({
   };
 }
 
-/// "Status: SYNCING" banner with the actions that fit the state. Shared by
+/// The banner's heading: the state in plain words. The top bar already
+/// shows the short status chip, so the banner does not repeat it.
+String bannerHeadline(String label) => switch (label) {
+  'Syncing' => 'Your node is synchronizing',
+  'Synced' => 'Your node is synchronized',
+  'Behind' => 'Your node is behind the network',
+  'Stalled' => 'Sync needs attention',
+  'Stopped' => 'Your node is stopped',
+  'Starting' => 'Your node is starting',
+  'Stopping' => 'Your node is stopping',
+  'Preparing' => 'Getting ready to start',
+  'Port in use' => 'Another node is using the port',
+  'Wrong network' => 'The node follows another network',
+  'Error' => 'Your node stopped unexpectedly',
+  _ => label,
+};
+
+/// Plain-language status banner with the actions that fit the state. Shared by
 /// Overview and Sync, so they can never say different things.
 class NodeStatusBanner extends ConsumerWidget {
   const NodeStatusBanner({super.key, this.place = BannerPlace.overview});
@@ -115,7 +132,7 @@ class NodeStatusBanner extends ConsumerWidget {
         onPressed: setup.usable ? () => run(controller.start) : null,
       ),
       BannerPlace.overview => DashButton(
-        'Go to Sync',
+        'View sync details',
         style: DashButtonStyle.primary,
         onPressed: () => context.go('/sync'),
       ),
@@ -171,7 +188,7 @@ class NodeStatusBanner extends ConsumerWidget {
                         child: Semantics(
                           header: true,
                           child: Text(
-                            'Status: ${short.label.toUpperCase()}',
+                            bannerHeadline(short.label),
                             style: TextStyle(
                               fontSize: 16,
                               height: 1.4,

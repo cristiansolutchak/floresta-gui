@@ -215,23 +215,25 @@ class _SetupStepPageState extends ConsumerState<SetupStepPage> {
     );
     final (title, subtitle, body) = switch (_step) {
       0 => (
-        'Choose a network',
-        'Which Bitcoin network should this node follow?',
+        'Choose your Bitcoin network',
+        'Which network should this node follow? Only Mainnet uses real '
+            'bitcoin.',
         _NetworkStep(draft: _draft, onChanged: _edit),
       ),
       1 => (
-        'Storage',
-        'Where Floresta keeps the chain state, block filters and the '
-            'watch-only wallet.',
+        'Choose where Floresta stores node data',
+        'The folder for the chain state, block filters and the watch-only '
+            'wallet.',
         _StorageStep(draft: _draft, onChanged: _edit),
       ),
       2 => (
-        'Sync',
-        'How the node gets to the tip of the chain.',
+        'Synchronization options',
+        'How the node gets to the tip of the chain, and what it takes on '
+            'trust until then.',
         _SyncMethodStep(draft: _draft, onChanged: _edit),
       ),
       3 => (
-        'Services',
+        'Choose which services Floresta should provide',
         'What your node offers to the wallets on this computer.',
         _ServicesStep(draft: _draft, onChanged: _edit),
       ),
@@ -261,7 +263,8 @@ class _SetupStepPageState extends ConsumerState<SetupStepPage> {
         primary: _step == _review
             ? FilledButton(
                 onPressed: _saving ? null : _finish,
-                child: const Text('Finish'),
+                // Says what the click does: save only, or save and start.
+                child: Text(_startNow ? 'Start Floresta' : 'Finish setup'),
               )
             : next,
         child: body,

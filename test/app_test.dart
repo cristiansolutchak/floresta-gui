@@ -188,7 +188,7 @@ void main() {
     // Get started skips the install step.
     await tester.tap(find.text('Get started'));
     await tester.pumpAndSettle();
-    expect(find.text('Choose a network'), findsOneWidget);
+    expect(find.text('Choose your Bitcoin network'), findsOneWidget);
     expect(find.text('Get Floresta'), findsNothing);
   });
 
@@ -230,7 +230,7 @@ void main() {
     final h = _Harness();
     await h.pump(tester, onboarded: false);
     await toWizard(tester);
-    expect(find.text('Choose a network'), findsOneWidget);
+    expect(find.text('Choose your Bitcoin network'), findsOneWidget);
     expect(find.bySemanticsLabel('Step 1 of 4: Network'), findsOneWidget);
     await tapNext(tester);
     expect(find.text('Storage'), findsWidgets);
@@ -254,10 +254,19 @@ void main() {
     expect(find.text('Mainnet · real bitcoin'), findsOneWidget);
     expect(find.text('Edit'), findsNWidgets(4));
 
+    // The final action names what it does: start, or only save.
+    expect(find.text('Start Floresta'), findsOneWidget);
     await tapNext(tester, 'Start Floresta now');
-    await tapNext(tester, 'Finish');
+    expect(find.text('Start Floresta'), findsNothing);
+    await tapNext(tester, 'Finish setup');
     expect(find.text('Start node'), findsOneWidget);
     expect(h.manager.starts, isEmpty);
+    // Services are configured but nothing listens yet: Enabled, with no
+    // endpoint; metrics were never turned on.
+    expect(find.text('Your node is stopped'), findsOneWidget);
+    expect(find.text('Enabled'), findsNWidgets(3));
+    expect(find.text('Disabled'), findsOneWidget);
+    expect(find.textContaining('tcp://'), findsNothing);
     final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getBool('settings.onboardingComplete'), isTrue);
   });
@@ -295,7 +304,7 @@ void main() {
       find.textContaining('(Assume Utreexo), history before it stays'),
       findsOneWidget,
     );
-    await tapNext(tester, 'Finish');
+    await tapNext(tester, 'Start Floresta');
     final (exe, settings) = h.manager.starts.single;
     expect(exe, _found.executablePath);
     expect(settings.network, BitcoinNetwork.bitcoin);
@@ -366,7 +375,7 @@ void main() {
     await tapNext(tester, 'Review configuration');
     await tester.tap(find.bySemanticsLabel('Edit sync'));
     await tester.pumpAndSettle();
-    expect(find.text('How the node gets to the tip of the chain.'), findsOne);
+    expect(find.text('Synchronization options'), findsOne);
     expect(find.text('History stays assumed'), findsOneWidget);
     await tapNext(tester);
     await tapNext(tester, 'Review configuration');
@@ -444,14 +453,14 @@ void main() {
     final h = _Harness()
       ..rpc.info = Right(RpcModels.blockchainInfo(signetAfterSnapshot));
     await h.pump(tester, network: 'signet');
-    expect(find.text('Status: SYNCING'), findsOneWidget);
-    expect(find.text('Go to Sync'), findsOneWidget);
-    await tester.tap(find.text('Go to Sync'));
+    expect(find.text('Your node is synchronizing'), findsOneWidget);
+    expect(find.text('View sync details'), findsOneWidget);
+    await tester.tap(find.text('View sync details'));
     await tester.pumpAndSettle();
-    expect(find.text('Status: SYNCING'), findsOneWidget);
+    expect(find.text('Your node is synchronizing'), findsOneWidget);
     expect(find.textContaining('leave it running in the background'), findsOne);
     // Actions that fit this page instead of a link to itself.
-    expect(find.text('Go to Sync'), findsNothing);
+    expect(find.text('View sync details'), findsNothing);
     expect(find.text('View Peers'), findsOneWidget);
   });
 
@@ -914,10 +923,17 @@ void main() {
       await tapNext(tester);
       await tapNext(tester, 'Review configuration');
       expect(find.textContaining('Swift Sync from the first block'), findsOne);
-      await tapNext(tester, 'Finish');
+      await tapNext(tester, 'Start Floresta');
       final (_, settings) = h.manager.starts.single;
       expect(settings.syncMethod, SyncMethod.swiftSync);
       expect(h.hints.prepared.single.syncMethod, SyncMethod.swiftSync);
+      // Swift Sync has no snapshot history to re-check: no backfill help.
+      await tester.pumpAndSettle();
+      expect(find.text('Not needed'), findsOneWidget);
+      expect(
+        find.textContaining('Backfill is separate from sync'),
+        findsNothing,
+      );
     });
 
     testWidgets('is unavailable with a florestad built without it', (
@@ -946,7 +962,7 @@ void main() {
         await tapNext(tester);
       }
       await tapNext(tester, 'Review configuration');
-      await tapNext(tester, 'Finish');
+      await tapNext(tester, 'Start Floresta');
       expect(h.manager.starts, isEmpty);
       expect(find.textContaining('Swift Sync hints problem'), findsOneWidget);
     });
@@ -1565,9 +1581,14 @@ void main() {
 
     // Banner and Syncing card. 296 870 is the signet snapshot, so nothing
     // after it is verified yet: 0.0 %, not florestad's 90.56 % "progress".
-    expect(find.text('Status: SYNCING'), findsOneWidget);
+    expect(find.text('Your node is synchronizing'), findsOneWidget);
     expect(find.text('Phase: Blocks'), findsOneWidget);
     expect(find.text('0.0%'), findsOneWidget);
+    // The percentage says what it counts, on screen.
+    expect(
+      find.text('Blocks after the Utreexo snapshot verified by this node'),
+      findsOneWidget,
+    );
     expect(find.textContaining('90.5'), findsNothing);
     expect(find.text('Current Height'), findsOneWidget);
     expect(find.text('296,870'), findsOneWidget);
@@ -1578,12 +1599,15 @@ void main() {
     expect(find.text('Mode: ON (recommended on desktop)'), findsOneWidget);
     expect(find.text('Running'), findsWidgets);
     expect(find.textContaining('does not report how far'), findsOneWidget);
+    expect(find.textContaining('Backfill is separate from sync'), findsOne);
 
     // Peers and services.
     expect(find.text('2 Connected'), findsOneWidget);
     expect(find.text('v2: 1  •  v1: 1'), findsOneWidget);
     expect(find.text('Ready tcp://127.0.0.1:60001'), findsOneWidget);
     expect(find.text('Metrics (Prometheus)'), findsOneWidget);
+    // Never turned on by this app: Disabled, not a vague "Off".
+    expect(find.text('Disabled'), findsOneWidget);
 
     await tester.tap(find.text('Copy Endpoint'));
     await tester.pump();

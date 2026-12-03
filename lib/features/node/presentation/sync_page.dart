@@ -34,7 +34,12 @@ class SyncPage extends ConsumerWidget {
         const SizedBox(height: 24),
         const _StepCard(),
         const SizedBox(height: 24),
-        const DashColumns(children: [_TimelineCard(), _ExplainCard()]),
+        DashColumns(
+          children: [
+            const _TimelineCard(),
+            _ExplainCard(stalled: readiness.stalledFor != null),
+          ],
+        ),
         const SizedBox(height: 24),
         const BackfillCard(detailed: true),
         const SizedBox(height: 24),
@@ -116,7 +121,10 @@ class _StepCard extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          // What the percentage counts, on screen and not only in a tooltip.
+          Text(meaning, style: DashText.body(context)),
+          const SizedBox(height: 8),
           if (fraction != null)
             DashBar(
               fraction: fraction,
@@ -242,7 +250,7 @@ class _TimelineCard extends ConsumerWidget {
     const titles = {
       SyncStep.headers: 'Block Headers',
       SyncStep.blocks: 'Downloading & Verifying Blocks',
-      SyncStep.live: 'Live Catch-up',
+      SyncStep.live: 'Following the tip',
     };
 
     return DashCard(
@@ -365,39 +373,97 @@ class _TimelineStep extends StatelessWidget {
   }
 }
 
-class _ExplainCard extends StatelessWidget {
-  const _ExplainCard();
+/// "What is happening?": what the node does now, why, and what comes
+/// next, for the current phase. Only claims the app can back with the
+/// node's own state; null progress means the node API is not reachable.
+({String now, String why, String next}) explainPhase(
+  SyncProgress? p, {
+  required bool stalled,
+}) => switch (p) {
+  null => (
+    now: 'Floresta is not answering, so the app cannot tell what it is doing.',
+    why:
+        'Sync details come from the node API, which only answers while the '
+        'node runs.',
+    next: 'Start the node, or check Logs if it does not start.',
+  ),
+  _ when stalled => (
+    now: 'The node is running but its heights have not changed for a while.',
+    why:
+        'It needs peers that send the data for the next blocks. The notice '
+        'above says what is missing.',
+    next:
+        'Check Peers and Logs. Progress resumes on its own once peers '
+        'send data.',
+  ),
+  SyncProgress(step: SyncStep.headers) => (
+    now: 'Downloading block headers: the short summary of every block.',
+    why:
+        'Headers show which chain has the most work before any block is '
+        'downloaded.',
+    next: 'Then Floresta downloads and verifies the blocks themselves.',
+  ),
+  SyncProgress(step: SyncStep.blocks, swiftSync: _?) => (
+    now:
+        'Swift Sync is processing blocks from ordinary peers in parallel, '
+        'using the hints file.',
+    why:
+        'The hints let Floresta skip Utreexo proofs for most of the history. '
+        'If they do not match the chain, it drops them and uses proofs.',
+    next:
+        'At the hints file\'s height, Utreexo proofs take over for the most '
+        'recent blocks.',
+  ),
+  SyncProgress(step: SyncStep.blocks) => (
+    now:
+        'Verifying blocks: each block arrives with a Utreexo proof and is '
+        'checked against Bitcoin\'s rules.',
+    why:
+        'Proofs let the node check every block while keeping only a compact '
+        'accumulator, not the whole set of unspent coins.',
+    next:
+        'Once it reaches the network tip, it follows new blocks as they '
+        'arrive.',
+  ),
+  SyncProgress(step: SyncStep.live) => (
+    now: 'Following the tip: each new block is verified as it arrives.',
+    why: 'Your wallets get answers from a node that checked the rules itself.',
+    next: 'Nothing to wait for. The node keeps up on its own while it runs.',
+  ),
+};
+
+class _ExplainCard extends ConsumerWidget {
+  const _ExplainCard({required this.stalled});
+
+  final bool stalled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = ref.watch(syncProgressProvider);
+    final e = explainPhase(p, stalled: stalled);
+    Widget line(String label, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: DashText.small(context, color: context.dash.textPrimary),
+          ),
+          const SizedBox(height: 2),
+          Text(text, style: DashText.body(context)),
+        ],
+      ),
+    );
     return DashCard(
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const DashIconBlock(Icons.memory, size: 40, iconSize: 24),
-          const SizedBox(height: 16),
-          Semantics(
-            header: true,
-            child: Text(
-              'What is happening?',
-              style: DashText.cardTitle(context).copyWith(fontSize: 16),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Floresta is a Utreexo-powered node. It downloads block headers '
-            'first, then verifies block data without storing the entire '
-            'chain history.',
-            textAlign: TextAlign.center,
-            style: DashText.body(context),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'It checks Bitcoin rules cryptographically as it downloads data, '
-            'ensuring you don\'t need to trust third parties.',
-            textAlign: TextAlign.center,
-            style: DashText.body(context),
-          ),
+          const DashCardHeader(icon: Icons.memory, title: 'What is happening?'),
+          const SizedBox(height: 24),
+          line('Now', e.now),
+          line('Why', e.why),
+          line('Next', e.next),
         ],
       ),
     );

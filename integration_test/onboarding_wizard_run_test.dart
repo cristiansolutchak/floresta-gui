@@ -130,7 +130,7 @@ void main() {
       await _screenshot('02-install', tester);
       await tap('Continue');
 
-      await waitFor(find.text('Choose a network'));
+      await waitFor(find.text('Choose your Bitcoin network'));
       if (find.text(network.label).evaluate().isEmpty) {
         await tap('Test networks (advanced)');
       }
@@ -154,7 +154,7 @@ void main() {
       await tap('Next', shot: '06-services');
       await tap('Review configuration', shot: '07-review');
       _step('finishing the wizard with "Start Floresta now"');
-      await tap('Finish');
+      await tap('Start Floresta');
 
       final settings = container.read(settingsControllerProvider);
       expect(settings.onboardingComplete, isTrue);

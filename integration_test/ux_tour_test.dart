@@ -237,7 +237,7 @@ void main() {
       await tap('Review configuration');
       await _shot('$theme-13-review', tester);
       await tap('Start Floresta now');
-      await tap('Finish');
+      await tap('Finish setup');
       await _shot('$theme-14-overview-stopped', tester);
 
       // A syncing node answering (signet data under a mainnet label is
@@ -262,7 +262,7 @@ void main() {
       await container.read(nodeControllerProvider.notifier).refresh();
       await tester.pumpAndSettle();
       await _shot('$theme-15-overview-syncing', tester);
-      await tap('Go to Sync');
+      await tap('View sync details');
       await _shot('$theme-16-sync', tester);
       await tester.tap(find.byTooltip('Collapse sidebar'));
       await tester.pumpAndSettle();
