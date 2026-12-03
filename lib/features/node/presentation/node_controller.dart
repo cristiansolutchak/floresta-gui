@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/logging/log_buffer.dart';
@@ -77,7 +77,7 @@ final swiftSyncHintsProvider = Provider<SwiftSyncHints>((ref) {
 });
 
 final electrumProbeProvider = Provider<ElectrumProbe>(
-  (ref) => const ElectrumProbe(),
+  (ref) => ElectrumProbe(connector: ref.watch(electrumConnectorProvider)),
 );
 
 final nodeControllerProvider = NotifierProvider<NodeController, NodeStatus>(

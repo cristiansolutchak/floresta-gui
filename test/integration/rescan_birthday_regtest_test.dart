@@ -19,6 +19,7 @@ library;
 
 import 'package:floresta_gui/core/providers.dart';
 import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/node/domain/node_readiness.dart';
 import 'package:floresta_gui/features/node/presentation/node_controller.dart';
 import 'package:floresta_gui/features/wallet/data/wallet_repository_impl.dart';
@@ -88,12 +89,14 @@ void main() {
       expect(loaded.isRight(), isTrue, reason: '$loaded');
 
       SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       var ready = false;
       var now = Duration.zero;
       final container = ProviderContainer(
         overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
+          preferencesStoreProvider.overrideWithValue(prefs),
           walletRepositoryProvider.overrideWithValue(repo),
           rescanClockProvider.overrideWithValue(() => now),
           nodeReadinessProvider.overrideWith(

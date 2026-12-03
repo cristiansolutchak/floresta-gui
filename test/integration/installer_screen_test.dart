@@ -17,6 +17,7 @@ import 'dart:io';
 import 'package:floresta_gui/app/app.dart';
 import 'package:floresta_gui/core/platform/host_platform.dart';
 import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/installation/data/release_source.dart';
 import 'package:floresta_gui/features/installation/domain/release_manifest.dart';
 import 'package:floresta_gui/features/installation/presentation/install_controller.dart';
@@ -89,7 +90,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       final source = ReleaseSource.resolve(
         manifestUrl: '${server.base.resolve('manifest.json')}',
         devKeyHex: key.trusted.publicKeyHex,
@@ -98,7 +101,7 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
+            preferencesStoreProvider.overrideWithValue(prefs),
             environmentProvider.overrideWithValue({
               'HOME': '${temp.path}/home',
               'PATH': '/usr/bin:/bin',

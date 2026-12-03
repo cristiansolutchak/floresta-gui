@@ -13,6 +13,22 @@ class LogLine extends Equatable {
   final LogSource source;
   final String text;
 
+  /// For the app's server API (the text is already redacted).
+  Map<String, Object?> toJson() => {
+    'time': time.toUtc().toIso8601String(),
+    'source': source.name,
+    'text': text,
+  };
+
+  static LogLine fromJson(Map<String, Object?> j) => LogLine(
+    DateTime.parse(j['time']! as String).toLocal(),
+    LogSource.values.firstWhere(
+      (s) => s.name == j['source'],
+      orElse: () => LogSource.app,
+    ),
+    '${j['text']}',
+  );
+
   @override
   List<Object?> get props => [time, source, text];
 }

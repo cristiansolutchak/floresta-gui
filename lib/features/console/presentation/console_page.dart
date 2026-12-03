@@ -12,20 +12,8 @@ import '../../node/domain/node_ownership.dart';
 import '../../node/domain/node_status.dart';
 import '../../node/presentation/node_controller.dart';
 import '../../settings/presentation/settings_controller.dart';
-import '../data/console_repositories.dart';
-import '../domain/console_repository.dart';
 import '../domain/console_template.dart';
-
-final rpcConsoleRepositoryProvider = Provider<ConsoleRepository>(
-  (ref) => RpcConsoleRepository(ref.watch(rpcClientProvider)),
-);
-
-final electrumConsoleRepositoryProvider = Provider<ConsoleRepository>((ref) {
-  final port = ref.watch(
-    settingsControllerProvider.select((s) => s.electrumPort),
-  );
-  return ElectrumConsoleRepository(host: '127.0.0.1', port: port);
-});
+import 'console_providers.dart';
 
 /// The RPC and Electrum consoles: templates, a request editor and the node's raw answer.
 class ConsolePage extends ConsumerStatefulWidget {

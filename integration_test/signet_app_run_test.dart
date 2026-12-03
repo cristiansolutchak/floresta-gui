@@ -19,6 +19,7 @@ import 'dart:ui' as ui;
 
 import 'package:floresta_gui/app/app.dart';
 import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/node/domain/node_process_state.dart';
 import 'package:floresta_gui/features/node/domain/node_readiness.dart';
 import 'package:floresta_gui/features/node/presentation/node_controller.dart';
@@ -114,11 +115,13 @@ void main() {
         'settings.rpcPort': rpcPort,
         'settings.logToFile': true,
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
+            preferencesStoreProvider.overrideWithValue(prefs),
             environmentProvider.overrideWithValue({
               'HOME': '${temp.path}/home',
               'PATH': '/usr/bin:/bin',

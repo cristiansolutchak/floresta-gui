@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:equatable/equatable.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../../../core/providers.dart';
 import '../../node/domain/node_readiness.dart';
@@ -41,7 +41,7 @@ class RescanSchedule extends Equatable {
 }
 
 final rescanOwedStoreProvider = Provider<RescanOwedStore>(
-  (ref) => RescanOwedStore(ref.watch(sharedPreferencesProvider)),
+  (ref) => RescanOwedStore(ref.watch(preferencesStoreProvider)),
 );
 
 /// Monotonic time source for the gate; overridable in tests.

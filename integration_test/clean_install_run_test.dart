@@ -23,6 +23,7 @@ import 'dart:ui' as ui;
 
 import 'package:floresta_gui/app/app.dart';
 import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/installation/data/release_source.dart';
 import 'package:floresta_gui/features/installation/presentation/installation_providers.dart';
 import 'package:floresta_gui/features/node/domain/node_status.dart';
@@ -86,14 +87,16 @@ void main() {
       SharedPreferences.setMockInitialValues({
         'settings.dataDir': '${temp.path}/data',
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
 
       Future<ProviderContainer> launch() async {
         await tester.pumpWidget(
           ProviderScope(
             key: UniqueKey(),
             overrides: [
-              sharedPreferencesProvider.overrideWithValue(prefs),
+              preferencesStoreProvider.overrideWithValue(prefs),
               environmentProvider.overrideWithValue(env),
             ],
             child: const FlorestaApp(),

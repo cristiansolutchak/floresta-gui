@@ -1,10 +1,10 @@
 import 'dart:io';
 
 import 'package:fpdart/fpdart.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/platform/app_paths.dart';
+import '../../../core/storage/preferences_store.dart';
 import '../domain/app_reset.dart';
 
 /// Carries out the three [ResetScope]s. Each removes only what it
@@ -12,7 +12,7 @@ import '../domain/app_reset.dart';
 class AppResetService {
   AppResetService({required this.prefs, required this.paths});
 
-  final SharedPreferences prefs;
+  final PreferencesStore prefs;
   final AppPaths paths;
 
   /// Prefixes of every preference this app writes.

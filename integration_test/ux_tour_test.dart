@@ -18,6 +18,7 @@ import 'package:floresta_gui/app/app.dart';
 import 'package:floresta_gui/core/errors/failure.dart';
 import 'package:floresta_gui/core/platform/host_platform.dart';
 import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/installation/data/existing_node_probe.dart';
 import 'package:floresta_gui/features/installation/data/release_source.dart';
 import 'package:floresta_gui/features/installation/data/signed_manifest.dart';
@@ -137,7 +138,9 @@ void main() {
       final temp = Directory.systemTemp.createTempSync('floresta_tour_');
       addTearDown(() => temp.deleteSync(recursive: true));
       SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       final install = FakeInstallationRepository(
         const Left(ExecutableNotFoundFailure(['/usr/local/bin/florestad'])),
       );
@@ -148,7 +151,7 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
+            preferencesStoreProvider.overrideWithValue(prefs),
             environmentProvider.overrideWithValue({
               'HOME': '${temp.path}/home',
               'FLORESTA_GUI_DATA_ROOT': '${temp.path}/app',

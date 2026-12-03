@@ -14,7 +14,7 @@ import 'settings_controller.dart';
 
 final appResetServiceProvider = Provider<AppResetService>(
   (ref) => AppResetService(
-    prefs: ref.watch(sharedPreferencesProvider),
+    prefs: ref.watch(preferencesStoreProvider),
     paths: ref.watch(appPathsProvider),
   ),
 );

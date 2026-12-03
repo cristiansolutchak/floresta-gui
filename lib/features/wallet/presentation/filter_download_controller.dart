@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../../node/domain/node_process_state.dart';
 import '../../node/presentation/node_controller.dart';

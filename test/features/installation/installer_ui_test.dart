@@ -6,6 +6,7 @@ import 'package:floresta_gui/core/errors/failure.dart';
 import 'package:floresta_gui/core/platform/app_paths.dart';
 import 'package:floresta_gui/core/platform/host_platform.dart';
 import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/installation/data/managed_installer.dart';
 import 'package:floresta_gui/features/installation/data/release_source.dart';
 import 'package:floresta_gui/features/installation/data/signed_manifest.dart';
@@ -83,13 +84,13 @@ Future<FakeInstallationRepository> _pump(
       const FakeAccessibilityFeatures(disableAnimations: true);
   addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   SharedPreferences.setMockInitialValues({});
-  final prefs = await SharedPreferences.getInstance();
+  final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
   final repo = FakeInstallationRepository(detected);
   await tester.pumpWidget(
     ProviderScope(
       retry: (_, _) => null,
       overrides: [
-        sharedPreferencesProvider.overrideWithValue(prefs),
+        preferencesStoreProvider.overrideWithValue(prefs),
         hostPlatformProvider.overrideWithValue(
           const HostPlatform(HostOs.macos, CpuArch.arm64),
         ),

@@ -34,6 +34,23 @@ class PeerProbe extends Equatable {
   final int height;
   final String? error;
 
+  Map<String, Object?> toJson() => {
+    'protocolVersion': protocolVersion,
+    'services': services,
+    'userAgent': userAgent,
+    'height': height,
+    'error': error,
+  };
+
+  static PeerProbe fromJson(Map<String, Object?> j) => j['error'] != null
+      ? PeerProbe.failed('${j['error']}')
+      : PeerProbe(
+          protocolVersion: (j['protocolVersion']! as num).toInt(),
+          services: (j['services']! as num).toInt(),
+          userAgent: '${j['userAgent']}',
+          height: (j['height']! as num).toInt(),
+        );
+
   bool get answered => error == null;
   bool get servesUtreexo => answered && services & nodeUtreexoBit != 0;
 

@@ -1,8 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
+import '../storage/preferences_store.dart';
 import 'host_platform.dart';
 
 /// Where v0.0.1-beta, released as "Floresta Desktop", kept its files before
@@ -109,7 +108,7 @@ class LegacyDataMigration {
 
   final LegacyLocations legacy;
   final Directory newRoot;
-  final SharedPreferences preferences;
+  final PreferencesStore preferences;
   final HostOs os;
 
   /// Raw old preferences, keys still carrying the `flutter.` prefix.
@@ -195,6 +194,7 @@ class LegacyDataMigration {
   }
 
   Future<void> _importPreferences() async {
+    // The app stores only booleans, integers and strings.
     final raw = await readLegacyPreferences();
     for (final MapEntry(:key, :value) in raw.entries) {
       if (!key.startsWith('flutter.')) continue;
@@ -206,12 +206,8 @@ class LegacyDataMigration {
           await preferences.setBool(name, v);
         case final int v:
           await preferences.setInt(name, v);
-        case final double v:
-          await preferences.setDouble(name, v);
         case final String v:
           await preferences.setString(name, _rewritePath(v));
-        case final List<Object?> v when v.every((e) => e is String):
-          await preferences.setStringList(name, v.cast<String>());
       }
     }
   }

@@ -1,0 +1,11 @@
+# Only what the image build reads.
+*
+!pubspec.yaml
+!pubspec.lock
+!analysis_options.yaml
+!LICENSE-MIT
+!LICENSE-APACHE
+!assets/
+!web/
+!lib/
+!bin/

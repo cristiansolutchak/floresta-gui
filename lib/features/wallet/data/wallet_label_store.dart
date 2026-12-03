@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/storage/preferences_store.dart';
 
 import '../domain/wallet_labels.dart';
 
@@ -10,7 +10,7 @@ import '../domain/wallet_labels.dart';
 class WalletLabelStore {
   WalletLabelStore(this._prefs);
 
-  final SharedPreferences _prefs;
+  final PreferencesStore _prefs;
   static const key = 'wallet.labels';
 
   Map<String, WalletLabel> read() {

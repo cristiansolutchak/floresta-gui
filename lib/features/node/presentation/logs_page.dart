@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/dash_tokens.dart';
 import '../../../core/logging/log_buffer.dart';
+import '../../../core/platform/capabilities.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/dash.dart';
 import '../../settings/data/text_file_writer.dart';
@@ -98,12 +99,13 @@ class _LogsPageState extends ConsumerState<LogsPage> {
           title: 'System Logs',
           subtitle: 'If something breaks, the answer is usually here.',
           actions: [
-            DashButton(
-              'Export Diagnostics',
-              style: DashButtonStyle.secondary,
-              tooltip: 'Save app details and the output below to a text file',
-              onPressed: () => _export(all),
-            ),
+            if (ref.watch(platformCapabilitiesProvider).canSaveFiles)
+              DashButton(
+                'Export Diagnostics',
+                style: DashButtonStyle.secondary,
+                tooltip: 'Save app details and the output below to a text file',
+                onPressed: () => _export(all),
+              ),
           ],
         ),
         const SizedBox(height: 16),

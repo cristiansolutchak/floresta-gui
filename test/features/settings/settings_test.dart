@@ -1,5 +1,6 @@
 import 'package:floresta_gui/core/build_flavor.dart';
 import 'package:floresta_gui/core/errors/failure.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/node/domain/swift_sync.dart';
 import 'package:floresta_gui/features/settings/data/shared_prefs_settings_repository.dart';
 import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
@@ -102,7 +103,7 @@ void main() {
     ]) async {
       SharedPreferences.setMockInitialValues(initial);
       return SharedPrefsSettingsRepository(
-        await SharedPreferences.getInstance(),
+        SharedPreferencesStore(await SharedPreferences.getInstance()),
       );
     }
 
@@ -208,7 +209,7 @@ void main() {
     test('a development build falls back to signet', () async {
       SharedPreferences.setMockInitialValues({});
       final r = SharedPrefsSettingsRepository(
-        await SharedPreferences.getInstance(),
+        SharedPreferencesStore(await SharedPreferences.getInstance()),
         defaultNetwork: BuildFlavor.development.defaultNetwork,
       );
       expect(r.load().network, BitcoinNetwork.signet);

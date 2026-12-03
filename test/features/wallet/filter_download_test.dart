@@ -1,5 +1,6 @@
 import 'package:floresta_gui/core/errors/failure.dart';
 import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/node/domain/node_process_state.dart';
 import 'package:floresta_gui/features/node/domain/node_readiness.dart';
 import 'package:floresta_gui/features/node/presentation/node_controller.dart';
@@ -159,7 +160,9 @@ void main() {
       repo = _CountingWalletRepository();
       container = ProviderContainer(
         overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
+          preferencesStoreProvider.overrideWithValue(
+            SharedPreferencesStore(prefs),
+          ),
           walletRepositoryProvider.overrideWithValue(repo),
           rescanClockProvider.overrideWithValue(() => now),
           nodeReadinessProvider.overrideWith(

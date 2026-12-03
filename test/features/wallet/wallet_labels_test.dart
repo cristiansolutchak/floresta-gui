@@ -1,4 +1,5 @@
 import 'package:floresta_gui/core/errors/failure.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/wallet/data/wallet_label_store.dart';
 import 'package:floresta_gui/features/wallet/domain/wallet_labels.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,7 +58,9 @@ void main() {
   group('WalletLabelStore', () {
     test('round-trips names and removals by account id', () async {
       SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       final store = WalletLabelStore(prefs);
       await store.write({
         'a0123': const WalletLabel(name: 'Savings'),
@@ -73,7 +76,9 @@ void main() {
 
     test('a damaged entry reads as no labels, never a crash', () async {
       SharedPreferences.setMockInitialValues({WalletLabelStore.key: '{nope'});
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       expect(WalletLabelStore(prefs).read(), isEmpty);
     });
   });

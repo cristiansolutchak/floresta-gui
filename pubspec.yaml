@@ -13,10 +13,15 @@ dependencies:
     sdk: flutter
 
   flutter_riverpod: ^3.3.2
+  # The same API without Flutter: state and controllers that must also run
+  # in the headless server import this one.
+  riverpod: ^3.3.2
   go_router: ^17.2.3
   fpdart: ^1.2.0
   equatable: ^3.0.0
   http: ^1.6.0
+  # WebSockets to the app's server in the web build (Electrum, node events).
+  web_socket_channel: ^3.0.3
   shared_preferences: ^2.5.5
   shared_preferences_foundation: ^2.5.6
   file_selector: ^1.1.0

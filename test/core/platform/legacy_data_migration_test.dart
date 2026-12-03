@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:floresta_gui/core/platform/host_platform.dart';
 import 'package:floresta_gui/core/platform/legacy_data_migration.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,13 +19,15 @@ void main() {
   });
   tearDown(() => temp.deleteSync(recursive: true));
 
-  Future<SharedPreferences> prefs([Map<String, Object> values = const {}]) {
+  Future<SharedPreferencesStore> prefs([
+    Map<String, Object> values = const {},
+  ]) async {
     SharedPreferences.setMockInitialValues(values);
-    return SharedPreferences.getInstance();
+    return SharedPreferencesStore(await SharedPreferences.getInstance());
   }
 
   LegacyDataMigration migration(
-    SharedPreferences p, {
+    SharedPreferencesStore p, {
     Map<String, Object?> oldPrefs = const {},
   }) => LegacyDataMigration(
     legacy: LegacyLocations(dataRoot: oldRoot.path),
@@ -103,7 +106,6 @@ void main() {
         'flutter.settings.executablePath':
             '${oldRoot.path}/floresta/versions/0.9.0/florestad',
         'flutter.settings.dataDir': '/Users/a/.floresta',
-        'flutter.wallet.labels': ['a', 'b'],
         'flutter.other.key': 'x',
         'NSWindow Frame main': '0 0 800 600',
       },
@@ -117,7 +119,6 @@ void main() {
       '${newRoot.path}/floresta/versions/0.9.0/florestad',
     );
     expect(p.getString('settings.dataDir'), '/Users/a/.floresta');
-    expect(p.getStringList('wallet.labels'), ['a', 'b']);
     expect(p.containsKey('other.key'), isFalse);
   });
 

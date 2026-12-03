@@ -7,6 +7,53 @@ import 'package:equatable/equatable.dart';
 sealed class NodeProcessState extends Equatable {
   const NodeProcessState();
 
+  /// For the app's server API.
+  Map<String, Object?> toJson() => switch (this) {
+    ProcessIdle() => {'kind': 'idle'},
+    ProcessStarting() => {'kind': 'starting'},
+    ProcessRunning(:final pid, :final startedAt) => {
+      'kind': 'running',
+      'pid': pid,
+      'startedAt': startedAt.toUtc().toIso8601String(),
+    },
+    ProcessAdopted(:final pid, :final startedAt) => {
+      'kind': 'adopted',
+      'pid': pid,
+      'startedAt': startedAt.toUtc().toIso8601String(),
+    },
+    ProcessStopping(:final pid) => {'kind': 'stopping', 'pid': pid},
+    ProcessStopped(:final exitCode) => {
+      'kind': 'stopped',
+      'exitCode': exitCode,
+    },
+    ProcessCrashed(:final exitCode, :final lastOutput) => {
+      'kind': 'crashed',
+      'exitCode': exitCode,
+      'lastOutput': lastOutput,
+    },
+    ProcessFailedToStart(:final reason) => {
+      'kind': 'failedToStart',
+      'reason': reason,
+    },
+  };
+
+  static NodeProcessState fromJson(Map<String, Object?> j) {
+    DateTime at() => DateTime.parse(j['startedAt']! as String).toLocal();
+    int? code() => (j['exitCode'] as num?)?.toInt();
+    return switch (j['kind']) {
+      'starting' => const ProcessStarting(),
+      'running' => ProcessRunning((j['pid']! as num).toInt(), at()),
+      'adopted' => ProcessAdopted((j['pid']! as num).toInt(), at()),
+      'stopping' => ProcessStopping((j['pid']! as num).toInt()),
+      'stopped' => ProcessStopped(code()),
+      'crashed' => ProcessCrashed(code(), [
+        for (final l in (j['lastOutput'] as List?) ?? const []) '$l',
+      ]),
+      'failedToStart' => ProcessFailedToStart('${j['reason']}'),
+      _ => const ProcessIdle(),
+    };
+  }
+
   bool get isActive => false;
 
   @override
