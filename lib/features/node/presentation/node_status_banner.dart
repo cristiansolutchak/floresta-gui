@@ -13,6 +13,7 @@ import '../../settings/presentation/settings_controller.dart';
 import '../domain/node_ownership.dart';
 import '../domain/node_readiness.dart';
 import '../domain/node_status.dart';
+import '../domain/swift_sync.dart';
 import 'node_controller.dart';
 import 'status_labels.dart';
 
@@ -21,6 +22,40 @@ enum BannerPlace { overview, sync }
 
 /// What the banner says for a state: one sentence, true for that state only.
 /// Pure, so the wording per state is unit-tested.
+/// Why stopping now costs something: florestad keeps Swift Sync's work in
+/// memory only (master@3a47993 `SwiftSync::run` starts from block 0 with a
+/// new salt every time), so a stop mid-way throws it away. The headers are
+/// saved and come back at once.
+String? _swiftSyncLoss(NodeStatus status) {
+  final s = status.swiftSync;
+  if (s.phase != SwiftSyncPhase.running) return null;
+  final done = s.processed > 0
+      ? 'the ${formatInt(s.processed)} blocks it has checked'
+      : 'its progress';
+  return 'Swift Sync is still running and cannot pause: stopping now loses '
+      '$done, and it starts again from block 0 next time. Block headers are '
+      'kept.';
+}
+
+/// The Stop confirmation.
+String stopMessage(NodeStatus status) {
+  if (status.isExternallyManaged) {
+    return 'This node was started outside this app. It will be asked to shut '
+        'down over RPC and this app will not be able to start it the same '
+        'way.';
+  }
+  return _swiftSyncLoss(status) ??
+      'Floresta will shut down cleanly. Sync progress is kept and resumes on '
+          'the next start.';
+}
+
+/// The Restart confirmation.
+String restartMessage(NodeStatus status) => [
+  'Floresta will shut down cleanly and start again. Connected wallets will '
+      'briefly disconnect.',
+  ?_swiftSyncLoss(status),
+].join('\n\n');
+
 String bannerMessage({
   required StatusLabel short,
   required NodeReadiness readiness,
@@ -264,9 +299,7 @@ class NodeStatusBanner extends ConsumerWidget {
                     final ok = await confirm(
                       context,
                       title: 'Restart the node?',
-                      message:
-                          'Floresta will shut down cleanly and start again. '
-                          'Connected wallets will briefly disconnect.',
+                      message: restartMessage(status),
                       confirmLabel: 'Restart',
                     );
                     if (ok) await run(controller.restart);
@@ -279,12 +312,7 @@ class NodeStatusBanner extends ConsumerWidget {
                     final ok = await confirm(
                       context,
                       title: 'Stop the node?',
-                      message: status.isExternallyManaged
-                          ? 'This node was started outside this app. It will '
-                                'be asked to shut down over RPC and this app '
-                                'will not be able to start it the same way.'
-                          : 'Floresta will shut down cleanly. Sync progress '
-                                'is kept and resumes on the next start.',
+                      message: stopMessage(status),
                       confirmLabel: 'Stop',
                     );
                     if (ok) await run(controller.stop);
