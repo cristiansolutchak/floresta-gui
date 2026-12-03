@@ -6,6 +6,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:riverpod/riverpod.dart';
 
 import '../core/errors/failure.dart';
+import '../core/platform/host_platform.dart';
 import '../core/remote/server_api.dart';
 import '../features/installation/presentation/installation_providers.dart';
 import '../features/node/data/p2p_version_probe.dart';
@@ -36,7 +37,15 @@ class FlorestaServer {
     required this.executablePath,
     this.pinned = const {},
     this.webRoot,
-  });
+    this.hostLabel,
+    HostPlatform? platform,
+  }) : platform = platform ?? HostPlatform.current();
+
+  /// The machine this server runs on, reported to the web build.
+  final HostPlatform platform;
+
+  /// What the machine is, when the packaging says so (`Umbrel`).
+  final String? hostLabel;
 
   /// Settings the server holds to its own values (see
   /// `PinnedPreferencesStore`); the web app reads them like the others.
@@ -168,6 +177,11 @@ class FlorestaServer {
         return _probePeer(req);
       case ServerApi.resolveHost when post:
         return _resolve(req);
+      case ServerApi.host when get:
+        return _json(req, 200, {
+          'platform': platform.toJson(),
+          'host': hostLabel,
+        });
     }
     if (path.startsWith('${ServerApi.walletStore}/') && (get || put)) {
       return _walletStore(req, path);

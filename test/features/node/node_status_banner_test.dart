@@ -1,6 +1,7 @@
 import 'package:floresta_gui/features/node/domain/node_process_state.dart';
 import 'package:floresta_gui/features/node/domain/node_readiness.dart';
 import 'package:floresta_gui/features/node/domain/node_status.dart';
+import 'package:floresta_gui/features/node/domain/swift_sync.dart';
 import 'package:floresta_gui/features/node/presentation/node_status_banner.dart';
 import 'package:floresta_gui/features/node/presentation/status_labels.dart';
 import 'package:floresta_gui/shared/widgets/common.dart';
@@ -95,6 +96,40 @@ void main() {
         ).label,
         'Stopped',
       );
+    });
+  });
+
+  group('stop and restart confirmations', () {
+    final running = NodeStatus(
+      process: ProcessRunning(42, DateTime(2026, 12, 3)),
+    );
+
+    test('outside Swift Sync, progress is kept', () {
+      expect(stopMessage(running), contains('Sync progress is kept'));
+      expect(restartMessage(running), isNot(contains('Swift Sync')));
+    });
+
+    test('during Swift Sync, they say the work is lost (upstream keeps it in '
+        'memory only)', () {
+      final swift = running.copyWith(
+        swiftSync: const SwiftSyncProgress(
+          phase: SwiftSyncPhase.running,
+          processed: 45000,
+          stopHeight: 900000,
+        ),
+      );
+      final stop = stopMessage(swift);
+      expect(stop, isNot(contains('is kept and resumes')));
+      expect(stop, contains('45,000 blocks'));
+      expect(stop, contains('block 0'));
+      expect(restartMessage(swift), contains('starts again from block 0'));
+    });
+
+    test('a finished Swift Sync is kept like any other progress', () {
+      final done = running.copyWith(
+        swiftSync: const SwiftSyncProgress(phase: SwiftSyncPhase.finished),
+      );
+      expect(stopMessage(done), contains('Sync progress is kept'));
     });
   });
 }

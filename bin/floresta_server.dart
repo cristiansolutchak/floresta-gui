@@ -18,6 +18,8 @@ import 'package:riverpod/riverpod.dart';
 /// - `FLORESTA_WEB_ROOT`: the `flutter build web` output to serve.
 /// - `FLORESTA_SERVER_BIND` (default `127.0.0.1`), `FLORESTA_SERVER_PORT`
 ///   (default `8080`). Bind beyond loopback only behind a login proxy.
+/// - `FLORESTA_HOST_LABEL`: what the machine is (`Umbrel`), for the app's
+///   Diagnostics.
 Future<void> main() async {
   final env = Platform.environment;
   final executable = env['FLORESTAD_PATH'];
@@ -53,6 +55,7 @@ Future<void> main() async {
     executablePath: executable,
     pinned: pinned,
     webRoot: web == null ? null : Directory(web),
+    hostLabel: env['FLORESTA_HOST_LABEL'],
   );
   final port = await server.start(
     address: InternetAddress(env['FLORESTA_SERVER_BIND'] ?? '127.0.0.1'),

@@ -17,6 +17,12 @@ final hostPlatformProvider = Provider<HostPlatform>(
   (ref) => HostPlatform.current(),
 );
 
+/// The platform as Diagnostics shows it. The web build overrides it with
+/// what the app's server reports, since a browser cannot tell.
+final hostDescriptionProvider = Provider<String>(
+  (ref) => describeHost(ref.watch(hostPlatformProvider)),
+);
+
 final environmentProvider = Provider<Map<String, String>>(
   (ref) => Platform.environment,
 );

@@ -21,7 +21,7 @@ final diagnosticsRowsProvider = Provider<List<(String, String)>>((ref) {
   );
   return [
     ('App version', appVersionText),
-    ('Platform', platform.label),
+    ('Platform', ref.watch(hostDescriptionProvider)),
     (
       'Floresta',
       detection == null

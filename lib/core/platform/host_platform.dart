@@ -50,6 +50,15 @@ class HostPlatform extends Equatable {
 
   String get label => '${os.label} (${arch.label})';
 
+  /// For the app's server to tell the web build what it runs on.
+  Map<String, Object?> toJson() => {'os': os.name, 'arch': arch.name};
+
+  /// Unknown names read as [HostOs.other] / [CpuArch.other].
+  factory HostPlatform.fromJson(Map<String, Object?> json) => HostPlatform(
+    HostOs.values.asNameMap()[json['os']] ?? HostOs.other,
+    CpuArch.values.asNameMap()[json['arch']] ?? CpuArch.other,
+  );
+
   /// GitHub-hosted `macos-latest` runners are arm64 and `ubuntu-latest` /
   /// `windows-latest` are x64, so only those pairs count as CI-tested.
   UpstreamSupport get upstreamSupport => switch ((os, arch)) {
@@ -69,4 +78,18 @@ class HostPlatform extends Equatable {
 
   @override
   List<Object?> get props => [os, arch];
+}
+
+/// What Diagnostics says the app runs on. In the web build that is the
+/// machine of the app's server, not the browser's: "Umbrel · Linux
+/// (arm64)" when the server was told the name of its host
+/// (`FLORESTA_HOST_LABEL`), "Linux (x86_64) server" otherwise.
+String describeHost(
+  HostPlatform platform, {
+  bool viaServer = false,
+  String? host,
+}) {
+  final name = host?.trim();
+  if (name != null && name.isNotEmpty) return '$name · ${platform.label}';
+  return viaServer ? '${platform.label} server' : platform.label;
 }
