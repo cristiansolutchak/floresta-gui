@@ -5,7 +5,7 @@
 //
 //   dart run tool/release/release_tool.dart keygen   --out <seed file>
 //   dart run tool/release/release_tool.dart pubkey   --key <seed file>
-//   dart run tool/release/release_tool.dart manifest --artifacts <dir> --serial <n> [--valid-days 90]
+//   dart run tool/release/release_tool.dart manifest --artifacts <dir> --serial <n> [--valid-days 90] [--min-app-version <x.y.z[-pre]>]
 //   dart run tool/release/release_tool.dart app-manifest --artifacts <dir> --version <x.y.z> --serial <n> [--notes <text>] [--valid-days 90]
 //   dart run tool/release/release_tool.dart sign     --artifacts <dir> --key <seed file> [--key-id dev]
 //   dart run tool/release/release_tool.dart assemble --artifacts <dir> --signature <64-byte file> --key-id <id>
@@ -84,6 +84,10 @@ void _manifest(Map<String, String> f) {
   final dir = Directory(_need(f, 'artifacts'));
   final serial = int.parse(_need(f, 'serial'));
   final validDays = int.parse(f['valid-days'] ?? '90');
+  final minApp = f['min-app-version'];
+  if (minApp != null && AppVersion.tryParse(minApp) == null) {
+    _die('--min-app-version "$minApp" is not a version like 0.1.0-rc.1');
+  }
   final infos = [
     for (final e in dir.listSync()..sort((a, b) => a.path.compareTo(b.path)))
       if (e is File && e.path.endsWith('.build-info.json'))
@@ -132,6 +136,9 @@ void _manifest(Map<String, String> f) {
     // `master@<sha>` for a pinned master build, whose --version still says
     // the last version on master; the app shows it next to the version.
     if (first['upstreamRef'] case final String ref) 'upstreamRef': ref,
+    // Oldest app that can run this florestad. Set it whenever the
+    // florestad needs something the app does (v0.10.0: the RPC cookie).
+    if (minApp != null) 'minAppVersion': minApp,
     'artifacts': artifacts,
   };
   final out = File('${dir.path}/payload.json');

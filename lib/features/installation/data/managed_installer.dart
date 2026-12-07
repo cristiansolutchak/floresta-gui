@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:fpdart/fpdart.dart';
 
+import '../../../core/app_version.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/platform/app_paths.dart';
 import '../../../core/platform/host_platform.dart';
@@ -287,6 +288,10 @@ class ManagedInstaller implements Installer {
       highestAcceptedSerial: seen.highestSerial,
     );
     if (fresh case Left(:final value)) return Left(value);
+    if (AppVersion.tryParse(appVersionText) case final app?) {
+      final compatible = release.checkAppCompatibility(app);
+      if (compatible case Left(:final value)) return Left(value);
+    }
     if (!release.version.isSupported) {
       return Left(
         InstallationFailure(

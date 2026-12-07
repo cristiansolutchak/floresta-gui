@@ -11,6 +11,7 @@ import 'package:floresta_gui/features/installation/data/artifact_downloader.dart
 import 'package:floresta_gui/features/installation/data/release_source.dart';
 import 'package:floresta_gui/features/installation/data/release_trust_store.dart';
 import 'package:floresta_gui/features/installation/data/signed_manifest.dart';
+import 'package:floresta_gui/features/installation/domain/app_update.dart';
 import 'package:floresta_gui/features/installation/domain/floresta_version.dart';
 import 'package:floresta_gui/features/installation/domain/installation.dart';
 import 'package:floresta_gui/features/installation/domain/release_manifest.dart';
@@ -231,6 +232,50 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsStringSync('{broken');
       expect((await store.read()).isLeft(), isTrue);
+    });
+  });
+
+  group('ReleaseManifest.minAppVersion', () {
+    Map<String, Object?> payload([Object? min]) => {
+      'type': ReleaseManifest.type,
+      'schema': 2,
+      'serial': 6,
+      'issued': '2026-10-01T00:00:00Z',
+      'expires': '2027-10-01T00:00:00Z',
+      'version': '0.10.0',
+      'upstreamTag': 'v0.10.0',
+      'upstreamCommit': 'cff054c5d5eca0d703198ca5f3007c9edc7af664',
+      'artifacts': <Object?>[],
+      if (min != null) 'minAppVersion': min,
+    };
+    final base = Uri.parse('https://r.example/');
+    ReleaseManifest parse([Object? min]) =>
+        ReleaseManifest.parse(payload(min), base).toNullable()!;
+    AppVersion app(String v) => AppVersion.tryParse(v)!;
+
+    test('a manifest without it accepts any app (schema 2 unchanged)', () {
+      expect(parse().minAppVersion, isNull);
+      expect(parse().checkAppCompatibility(app('0.0.1-beta')).isRight(), true);
+    });
+
+    test('an older app refuses and a newer or equal one accepts', () {
+      final m = parse('0.1.0-rc.1');
+      expect(m.minAppVersion, app('0.1.0-rc.1'));
+      expect(m.checkAppCompatibility(app('0.0.1-beta')).isLeft(), isTrue);
+      expect(m.checkAppCompatibility(app('0.1.0-rc.1')).isRight(), isTrue);
+      expect(m.checkAppCompatibility(app('0.1.0')).isRight(), isTrue);
+    });
+
+    test('the refusal says to update the app and that nothing changed', () {
+      final f = parse(
+        '0.1.0-rc.1',
+      ).checkAppCompatibility(app('0.0.1-beta')).getLeft().toNullable()!;
+      expect(f.message, contains('0.1.0-rc.1'));
+      expect(f.recovery, contains('Update the app'));
+    });
+
+    test('a malformed value is a bad manifest, not "no minimum"', () {
+      expect(ReleaseManifest.parse(payload('soon'), base).isLeft(), isTrue);
     });
   });
 
