@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/rpc/rpc_cookie.dart';
 import 'package:floresta_gui/features/node/data/florestad_process_manager.dart';
 import 'package:floresta_gui/features/node/data/node_rpc_repository_impl.dart';
 import 'package:floresta_gui/features/node/domain/node_process_state.dart';
@@ -169,7 +170,13 @@ class RegtestCluster {
       logToFile: false,
     );
     floRpcRepo = NodeRpcRepositoryImpl(
-      JsonRpcClient(endpoint: floSettings.rpcEndpoint, httpClient: _http),
+      JsonRpcClient(
+        endpoint: floSettings.rpcEndpoint,
+        authorization: cookieAuthorization(
+          floSettings.cookiePath(homeDir: null),
+        ),
+        httpClient: _http,
+      ),
     );
     florestad = FlorestadProcessManager(
       startProcess: (exe, args) => Process.start(exe, [

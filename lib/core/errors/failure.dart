@@ -201,8 +201,30 @@ final class RpcTimeoutFailure extends Failure {
       'The node may be busy during initial sync. Try again shortly.';
 }
 
-/// The port answered, but not as an unauthenticated Floresta JSON-RPC
-/// server. Usually Bitcoin Core is bound to the same default port (8332).
+/// The port answered 401: a server that wants credentials this app does not
+/// have. florestad v0.10.0 does this by default (cookie in its data folder,
+/// readable only by its own account); Bitcoin Core does the same.
+final class RpcUnauthorizedFailure extends Failure {
+  const RpcUnauthorizedFailure(this.endpoint);
+
+  final String endpoint;
+
+  @override
+  String get title => 'The node refused this app\'s credentials';
+  @override
+  String get message =>
+      '$endpoint requires a login and the app\'s one was not accepted. '
+      'Floresta 0.10 writes a cookie file (.cookie) in its data folder and '
+      'only accepts that.';
+  @override
+  String get recovery =>
+      'Use the data folder of the node you want to connect to (Settings), or '
+      'make its .cookie file readable here. If the node belongs to another '
+      'account or to Bitcoin Core, free the port or choose another RPC port.';
+}
+
+/// The port answered, but not as a Floresta JSON-RPC server. Usually
+/// something else is bound to the same default port (8332).
 final class RpcForeignServiceFailure extends Failure {
   const RpcForeignServiceFailure(this.endpoint, this.statusCode);
 

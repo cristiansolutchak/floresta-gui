@@ -138,6 +138,11 @@ class NodeSettings extends Equatable {
     return sub == null ? base : '$base$separator$sub';
   }
 
+  /// The RPC cookie florestad writes at start
+  /// (`resolve_cookie_path(datadir, None)` = `<datadir>/.cookie`).
+  String cookiePath({required String? homeDir, String separator = '/'}) =>
+      '${effectiveDataDir(homeDir: homeDir, separator: separator)}$separator.cookie';
+
   /// Validates user-editable fields before they are saved.
   Either<Failure, NodeSettings> validate() {
     final port = rpcPort;

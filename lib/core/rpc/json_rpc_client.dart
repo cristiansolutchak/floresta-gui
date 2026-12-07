@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import 'rpc_cookie.dart';
+
 /// Thrown inside the data layer only; repositories map these to `Failure`s.
 sealed class JsonRpcException implements Exception {
   const JsonRpcException(this.method);
@@ -50,14 +52,20 @@ final class JsonRpcErrorException extends JsonRpcException {
 /// Minimal JSON-RPC 2.0 client for florestad.
 ///
 /// Floresta's server (`crates/floresta-node/src/json_rpc/server.rs`) accepts
-/// POST on `/`, has no authentication and returns non-200 HTTP codes together
-/// with a JSON-RPC error body, so the body is parsed before the status code.
+/// POST on `/` and returns non-200 HTTP codes together with a JSON-RPC error
+/// body, so the body is parsed before the status code. From v0.10.0 every
+/// request needs HTTP Basic credentials (`json_rpc/auth.rs`); a missing or
+/// wrong one gets an empty 401. [authorization] supplies them per request.
 class JsonRpcClient {
   JsonRpcClient({
     required this.endpoint,
     required http.Client httpClient,
     this.defaultTimeout = const Duration(seconds: 10),
+    this.authorization,
   }) : _http = httpClient;
+
+  /// Called before every request; null result sends no `Authorization`.
+  final RpcAuthorization? authorization;
 
   final Uri endpoint;
   final Duration defaultTimeout;
@@ -73,10 +81,14 @@ class JsonRpcClient {
     final id = _nextId++;
     final http.Response response;
     try {
+      final auth = await authorization?.call();
       response = await _http
           .post(
             endpoint,
-            headers: const {'Content-Type': 'application/json'},
+            headers: {
+              'Content-Type': 'application/json',
+              if (auth != null) 'Authorization': auth,
+            },
             body: jsonEncode({
               'jsonrpc': '2.0',
               'id': id,

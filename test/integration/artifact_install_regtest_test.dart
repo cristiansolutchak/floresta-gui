@@ -20,6 +20,7 @@ import 'dart:io';
 import 'package:floresta_gui/core/platform/app_paths.dart';
 import 'package:floresta_gui/core/platform/host_platform.dart';
 import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/rpc/rpc_cookie.dart';
 import 'package:floresta_gui/features/installation/data/artifact_downloader.dart';
 import 'package:floresta_gui/features/installation/data/managed_install_store.dart';
 import 'package:floresta_gui/features/installation/data/managed_installer.dart';
@@ -150,6 +151,9 @@ void main() {
       final rpc = NodeRpcRepositoryImpl(
         JsonRpcClient(
           endpoint: settings.rpcEndpoint,
+          authorization: cookieAuthorization(
+            settings.cookiePath(homeDir: null),
+          ),
           httpClient: httpClient,
           defaultTimeout: const Duration(seconds: 5),
         ),

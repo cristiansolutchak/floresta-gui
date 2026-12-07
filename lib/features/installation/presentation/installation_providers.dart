@@ -5,6 +5,8 @@ import '../../../core/errors/failure.dart';
 import '../../../core/platform/app_paths.dart';
 import '../../../core/platform/capabilities.dart';
 import '../../../core/providers.dart';
+import '../../../core/rpc/rpc_cookie.dart';
+import '../../node/presentation/node_controller.dart';
 import '../../settings/presentation/settings_controller.dart';
 import '../data/artifact_downloader.dart';
 import '../data/executable_locator.dart';
@@ -77,7 +79,12 @@ final dockerProbeProvider = Provider<DockerProbe>(
 
 /// Checks a node that runs elsewhere before the app is set to use it.
 final existingNodeProbeProvider = Provider<ExistingNodeProbe>(
-  (ref) => ExistingNodeProbe(httpClient: ref.watch(httpClientProvider)),
+  (ref) => ExistingNodeProbe(
+    httpClient: ref.watch(httpClientProvider),
+    // The cookie in the data folder the app is set to use; a node in Docker
+    // answers 401 unless that folder is shared with this computer.
+    authorization: () => cookieAuthorization(ref.read(rpcCookiePathProvider))(),
+  ),
 );
 
 /// The release source compiled into this build (`--dart-define-from-file`),

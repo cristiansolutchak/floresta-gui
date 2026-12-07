@@ -7,7 +7,9 @@ import 'package:riverpod/riverpod.dart';
 
 import '../core/errors/failure.dart';
 import '../core/platform/host_platform.dart';
+import '../core/providers.dart';
 import '../core/remote/server_api.dart';
+import '../core/rpc/rpc_cookie.dart';
 import '../features/installation/presentation/installation_providers.dart';
 import '../features/node/data/p2p_version_probe.dart';
 import '../features/node/data/swift_sync_hints.dart';
@@ -229,13 +231,22 @@ class FlorestaServer {
     return _either(req, started, (_) => const {});
   }
 
-  /// Forwards a JSON-RPC body to florestad on loopback, unchanged.
+  /// Forwards a JSON-RPC body to florestad on loopback, adding the cookie.
   Future<void> _forwardRpc(HttpRequest req) async {
     final body = await _rawBody(req);
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
     try {
       final out = await client.postUrl(_settings.rpcEndpoint);
       out.headers.contentType = ContentType.json;
+      // The browser holds no credentials; the node's cookie stays here.
+      final env = container.read(environmentProvider);
+      final auth = await cookieAuthorization(
+        _settings.cookiePath(
+          homeDir: env['HOME'] ?? env['USERPROFILE'],
+          separator: Platform.pathSeparator,
+        ),
+      )();
+      if (auth != null) out.headers.set(HttpHeaders.authorizationHeader, auth);
       out.add(body);
       final answer = await out.close().timeout(const Duration(seconds: 120));
       req.response.statusCode = answer.statusCode;

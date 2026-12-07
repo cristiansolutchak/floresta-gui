@@ -10,10 +10,13 @@ List<String> florestadLaunchArgs(NodeSettings settings) {
     '--network',
     settings.network.cliValue,
     if (settings.dataDir case final dir?) ...['--data-dir', dir],
-    // Always bind loopback explicitly: the RPC has no authentication.
+    // Always bind loopback explicitly. Since v0.10.0 the RPC needs the
+    // cookie florestad writes in its data folder; the app reads it there.
     '--rpc-address',
     '127.0.0.1:${settings.effectiveRpcPort}',
-    if (settings.logToFile) '--log-to-file',
+    // v0.10.0 writes <datadir>/debug.log by default and removed
+    // `--log-to-file` (cli.rs: `log_file`, `no_log_file`).
+    if (!settings.logToFile) '--no-log-file',
     if (settings.disableCompactFilters) '--no-cfilters',
     if (!settings.usesAssumeUtreexo) '--no-assume-utreexo',
     // Backfill only re-checks what assume-utreexo skipped.
