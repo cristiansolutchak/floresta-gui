@@ -19,6 +19,7 @@ library;
 
 import 'package:floresta_gui/core/providers.dart';
 import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/rpc/rpc_cookie.dart';
 import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
 import 'package:floresta_gui/features/node/domain/node_readiness.dart';
 import 'package:floresta_gui/features/node/presentation/node_controller.dart';
@@ -51,6 +52,9 @@ void main() {
     client = http.Client();
     floRpc = JsonRpcClient(
       endpoint: cluster.floSettings.rpcEndpoint,
+      authorization: cookieAuthorization(
+        cluster.floSettings.cookiePath(homeDir: null),
+      ),
       httpClient: client,
     );
   });

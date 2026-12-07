@@ -16,6 +16,7 @@ import 'package:floresta_gui/core/electrum/electrum_client.dart';
 import 'package:floresta_gui/core/electrum/electrum_transport.dart';
 import 'package:floresta_gui/core/errors/failure.dart';
 import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/rpc/rpc_cookie.dart';
 import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
 import 'package:floresta_gui/features/wallet/data/bip32_address_deriver.dart';
 import 'package:floresta_gui/features/wallet/data/floresta_watch_registrar.dart';
@@ -141,6 +142,9 @@ void main() {
         final wallet = WalletRepositoryImpl(
           JsonRpcClient(
             endpoint: cluster.floSettings.rpcEndpoint,
+            authorization: cookieAuthorization(
+              cluster.floSettings.cookiePath(homeDir: null),
+            ),
             httpClient: httpClient,
           ),
         );

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:fpdart/fpdart.dart';
 import 'package:riverpod/riverpod.dart';
@@ -8,6 +9,7 @@ import '../../../core/logging/log_buffer.dart';
 import '../../../core/processes/process_inspector.dart';
 import '../../../core/providers.dart';
 import '../../../core/rpc/json_rpc_client.dart';
+import '../../../core/rpc/rpc_cookie.dart';
 import '../../installation/presentation/installation_providers.dart';
 import '../../settings/domain/node_settings.dart';
 import '../../settings/presentation/settings_controller.dart';
@@ -32,9 +34,21 @@ final rpcClientProvider = Provider<JsonRpcClient>((ref) {
   final endpoint = ref.watch(
     settingsControllerProvider.select((s) => s.rpcEndpoint),
   );
+  final cookie = ref.watch(rpcCookiePathProvider);
   return JsonRpcClient(
     endpoint: endpoint,
     httpClient: ref.watch(httpClientProvider),
+    authorization: cookieAuthorization(cookie),
+  );
+});
+
+/// Where the node this app talks to keeps its RPC cookie (v0.10.0+).
+final rpcCookiePathProvider = Provider<String>((ref) {
+  final env = ref.watch(environmentProvider);
+  final settings = ref.watch(settingsControllerProvider);
+  return settings.cookiePath(
+    homeDir: env['HOME'] ?? env['USERPROFILE'],
+    separator: Platform.pathSeparator,
   );
 });
 
@@ -51,6 +65,9 @@ final nodeProcessManagerProvider = Provider<NodeProcessManager>((ref) {
       final client = JsonRpcClient(
         endpoint: Uri.parse('http://127.0.0.1:$port/'),
         httpClient: ref.read(httpClientProvider),
+        // The current settings' data folder: right unless it was changed
+        // while the node runs on the same port.
+        authorization: cookieAuthorization(ref.read(rpcCookiePathProvider)),
       );
       return (await NodeRpcRepositoryImpl(client).requestStop()).isRight();
     },
@@ -188,6 +205,20 @@ class NodeController extends Notifier<NodeStatus> {
       await info.match(
         (failure) async {
           _rpcFailures++;
+          // A 401 from a node we did not start: it wants a login we cannot
+          // give (another account's florestad, Bitcoin Core).
+          if (failure is RpcUnauthorizedFailure &&
+              !state.process.isActive &&
+              !ref.read(settingsControllerProvider).useExistingNode) {
+            state = state.copyWith(
+              api: ApiReachability.foreign,
+              foreignDataDir: null,
+              lastRpcFailure: failure,
+              clearChain: true,
+              lastUpdated: DateTime.now(),
+            );
+            return;
+          }
           final tolerate =
               state.process.isActive &&
               state.api == ApiReachability.reachable &&
@@ -275,7 +306,11 @@ class NodeController extends Notifier<NodeStatus> {
     );
     return logPath.match(
       (_) => null,
-      (path) => NodeOwnership.isOurs(logPath: path, dataDir: dataDir)
+      // `--no-log-file` makes florestad report an empty path: unknown, not
+      // foreign (`florestad.rs`: `log_file.unwrap_or_default()`).
+      (path) => path.trim().isEmpty
+          ? null
+          : NodeOwnership.isOurs(logPath: path, dataDir: dataDir)
           ? null
           : NodeOwnership.folderOf(path),
     );

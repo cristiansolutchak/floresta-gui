@@ -32,6 +32,7 @@ library;
 import 'dart:io';
 
 import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/rpc/rpc_cookie.dart';
 import 'package:floresta_gui/features/node/data/florestad_process_manager.dart';
 import 'package:floresta_gui/features/node/data/node_rpc_repository_impl.dart';
 import 'package:floresta_gui/features/node/data/utreexo_peer_finder.dart';
@@ -156,7 +157,13 @@ void main() {
         logToFile: false,
       );
       final rpc = NodeRpcRepositoryImpl(
-        JsonRpcClient(endpoint: settings.rpcEndpoint, httpClient: client),
+        JsonRpcClient(
+          endpoint: settings.rpcEndpoint,
+          authorization: cookieAuthorization(
+            settings.cookiePath(homeDir: null),
+          ),
+          httpClient: client,
+        ),
       );
       final electrum = await _freePort();
       florestad = FlorestadProcessManager(

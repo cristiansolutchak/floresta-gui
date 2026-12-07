@@ -30,12 +30,19 @@ abstract final class NodeOwnership {
   /// What the app says about a node on [port] that writes to [dataDir]
   /// (null when unknown) instead of this user's data folder.
   static String foreignMessage({required String? dataDir, required int port}) =>
-      'Another Floresta node is using port $port. It keeps its data in '
-      '${dataDir ?? 'a different folder'}, not in the folder this app is set '
-      'up to use, so it most likely belongs to another account on this '
-      'computer. The app does not use it, show its wallets or stop it. Quit '
-      'Floresta in that account to free the port, or pick another '
-      'RPC port in Settings.';
+      dataDir == null
+      ? 'Another program is using port $port and does not accept this '
+            'app\'s login (Floresta 0.10 only accepts the cookie in its own '
+            'data folder). It is most likely a Floresta node of another '
+            'account on this computer, or Bitcoin Core. The app does not use '
+            'it. Quit it to free the port, or pick another RPC port in '
+            'Settings.'
+      : 'Another Floresta node is using port $port. It keeps its data in '
+            '$dataDir, not in the folder this app is set '
+            'up to use, so it most likely belongs to another account on this '
+            'computer. The app does not use it, show its wallets or stop it. '
+            'Quit Floresta in that account to free the port, or pick another '
+            'RPC port in Settings.';
 
   /// The folder of [logPath], for messages.
   static String folderOf(String logPath) {

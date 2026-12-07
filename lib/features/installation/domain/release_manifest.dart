@@ -3,6 +3,7 @@ import 'package:fpdart/fpdart.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/platform/host_platform.dart';
+import 'app_update.dart' show AppVersion;
 import 'floresta_version.dart';
 
 /// One downloadable florestad build for a platform. The artifact is the bare
@@ -69,6 +70,7 @@ class ReleaseManifest extends Equatable {
     required this.artifacts,
     this.revokedKeys = const {},
     this.upstreamRef,
+    this.minAppVersion,
   });
 
   /// Inside the signed bytes, so a signature made for anything else can
@@ -100,6 +102,14 @@ class ReleaseManifest extends Equatable {
   final String? upstreamRef;
   final List<ReleaseArtifact> artifacts;
 
+  /// Oldest app that can run this florestad (for example one that sends the
+  /// RPC cookie v0.10.0 requires). An older app refuses to install it and
+  /// asks the user to update the app instead. Optional and read only by
+  /// apps that know it; older apps ignore the field, so adding it needs no
+  /// schema change. Release tooling sets it whenever a florestad change
+  /// needs a newer app.
+  final AppVersion? minAppVersion;
+
   /// Signing key ids this manifest revokes.
   final Set<String> revokedKeys;
 
@@ -128,6 +138,11 @@ class ReleaseManifest extends Equatable {
       final ref = m['upstreamRef'] as String?;
       if (ref != null && ref != 'v${m['version']}' && ref != 'master@$commit') {
         return const Left(InstallationFailure.manifest('bad upstream ref'));
+      }
+      final minApp = m['minAppVersion'] as String?;
+      final minAppVersion = minApp == null ? null : AppVersion.tryParse(minApp);
+      if (minApp != null && minAppVersion == null) {
+        return const Left(InstallationFailure.manifest('bad minAppVersion'));
       }
       final serial = m['serial'] as int;
       final issued = DateTime.parse(m['issued'] as String).toUtc();
@@ -169,6 +184,7 @@ class ReleaseManifest extends Equatable {
           version: version,
           upstreamCommit: commit,
           upstreamRef: ref,
+          minAppVersion: minAppVersion,
           artifacts: artifacts,
           revokedKeys: {
             for (final k in (m['revokedKeys'] as List?) ?? const [])
@@ -195,6 +211,24 @@ class ReleaseManifest extends Equatable {
             ),
           )
         : Right(match);
+  }
+
+  /// Refuses a florestad that needs a newer app than [app]. Nothing is
+  /// installed, so the florestad the user already has keeps working.
+  Either<Failure, Unit> checkAppCompatibility(AppVersion app) {
+    final need = minAppVersion;
+    if (need == null || app.compareTo(need) >= 0) return const Right(unit);
+    return Left(
+      InstallationFailure(
+        stage: 'resolve',
+        message:
+            'Floresta $version needs Floresta GUI $need or newer; this app '
+            'is $app.',
+        recovery:
+            'Nothing was installed and your current Floresta keeps working. '
+            'Update the app first, then install this Floresta.',
+      ),
+    );
   }
 
   /// Freshness policy, checked after the signature: not expired, not
@@ -250,6 +284,8 @@ class ReleaseManifest extends Equatable {
     expires,
     version,
     upstreamCommit,
+    upstreamRef,
+    minAppVersion,
     artifacts,
     revokedKeys,
   ];

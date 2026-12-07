@@ -12,6 +12,7 @@ library;
 import 'dart:io';
 
 import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/rpc/rpc_cookie.dart';
 import 'package:floresta_gui/features/node/data/electrum_probe.dart';
 import 'package:floresta_gui/features/node/data/florestad_process_manager.dart';
 import 'package:floresta_gui/features/node/data/node_rpc_repository_impl.dart';
@@ -54,6 +55,9 @@ void main() {
       final rpc = NodeRpcRepositoryImpl(
         JsonRpcClient(
           endpoint: settings.rpcEndpoint,
+          authorization: cookieAuthorization(
+            settings.cookiePath(homeDir: null),
+          ),
           httpClient: client,
           defaultTimeout: const Duration(seconds: 5),
         ),
