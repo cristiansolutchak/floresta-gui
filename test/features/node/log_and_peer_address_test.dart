@@ -43,6 +43,84 @@ void main() {
     });
   });
 
+  // Regression: master and v0.10.0 print a short alias instead of the module
+  // path (`ShortTargetFormatter`, bin/florestad/src/logger.rs), and every
+  // line landed in Services. Where the message decides, it is upstream's own
+  // string at v0.10.0.
+  group('log categories with short targets (master, v0.10.0)', () {
+    LogCategory of(String target, String message) => parseLogLines([
+      '2026-11-22 19:59:17  INFO $target: $message',
+    ]).single.category;
+
+    final cases = <(String, String, LogCategory)>[
+      (
+        'chain',
+        'New tip! hash=00ab height=940729 tx_count=3',
+        LogCategory.sync,
+      ),
+      ('wire', 'Performing SwiftSync up to height 930000', LogCategory.sync),
+      ('wire', 'Starting IBD, selecting the best chain', LogCategory.sync),
+      ('wire', 'Downloading headers from peer=3 at height=1', LogCategory.sync),
+      ('wire', 'Assuming chain with height=930000 tip=00ab', LogCategory.sync),
+      ('wire', 'Downloading filters from height 445032', LogCategory.wallet),
+      ('wire', 'Connected to peer 1.2.3.4:8333', LogCategory.network),
+      ('mempool', 'anything', LogCategory.network),
+      ('node', 'RPC server is running at 127.0.0.1:8332', LogCategory.rpc),
+      ('node', 'RPC cookie file written to /data/.cookie', LogCategory.rpc),
+      ('node', 'incorrect password attempt from 1.2.3.4', LogCategory.rpc),
+      (
+        'node',
+        'Electrum Server is running at 127.0.0.1:50001',
+        LogCategory.electrum,
+      ),
+      ('node', 'Loading watch-only wallet', LogCategory.wallet),
+      ('node', 'rescan filter hits: []', LogCategory.wallet),
+      ('node', 'Loading blockchain database', LogCategory.services),
+      ('electrum', 'client connected', LogCategory.electrum),
+      ('watch_only', 'loaded 2 descriptors', LogCategory.wallet),
+      ('compact_filters', 'anything', LogCategory.wallet),
+      ('node', 'Stopping node...', LogCategory.services),
+    ];
+    for (final (target, message, expected) in cases) {
+      test(
+        '$target: "$message" goes to ${expected.label}',
+        () => expect(of(target, message), expected),
+      );
+    }
+
+    test('every filter gets lines from a normal run', () {
+      final seen = {for (final c in cases) c.$3};
+      expect(seen, containsAll(LogCategory.values));
+    });
+
+    test('full paths from --debug still split the sync modules out', () {
+      expect(
+        of(
+          'floresta_wire::p2p_wire::node::chain_selector_ctx',
+          'got state Done',
+        ),
+        LogCategory.sync,
+      );
+      expect(
+        of('floresta_wire::p2p_wire::node::peer_man', 'got a peer'),
+        LogCategory.network,
+      );
+      expect(
+        of('floresta_node::json_rpc::wallet', 'Descriptor pushed: …'),
+        LogCategory.wallet,
+      );
+    });
+
+    test('--debug timestamps with milliseconds are parsed', () {
+      final l = parseLogLines([
+        '2026-11-22 19:59:17.123 DEBUG floresta_chain::pruned_utreexo: x',
+      ]).single;
+      expect(l.time, '19:59:17');
+      expect(l.level, 'DEBUG');
+      expect(l.category, LogCategory.sync);
+    });
+  });
+
   group('validatePeerAddress (v0.9.1 addnode)', () {
     for (final ok in [
       '1.2.3.4:8333',
