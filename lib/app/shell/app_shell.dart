@@ -608,8 +608,12 @@ class _HeaderBar extends ConsumerWidget {
     final short = StatusLabels.short(readiness, status);
     final tone = DashToneColors.of(short.tone);
     // Where wallets reach the node's Electrum server (NodeSettings explains
-    // why it is the network default on loopback).
+    // why it is the network default on loopback). The Electrum wallet takes
+    // neither this URL nor a bare host:port, so the copy names its form.
     final endpoint = 'tcp://$electrum';
+    final walletServer = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumWalletServer),
+    );
     final chain = status.chain;
 
     // Title on the left; status, figures and actions together on the right.
@@ -657,7 +661,13 @@ class _HeaderBar extends ConsumerWidget {
             final iconActions = c.maxWidth < 760;
             Future<void> copyEndpoint() async {
               await Clipboard.setData(ClipboardData(text: endpoint));
-              if (context.mounted) showMessage(context, 'Copied $endpoint');
+              if (context.mounted) {
+                showMessage(
+                  context,
+                  'Copied $endpoint. In the Electrum wallet, enter '
+                  '$walletServer.',
+                );
+              }
             }
 
             return Row(
@@ -744,7 +754,9 @@ class _HeaderBar extends ConsumerWidget {
                             height: 32,
                             asset: DashIcons.copy,
                             tooltip:
-                                'Copy the Electrum address for wallets: $endpoint',
+                                'Copy the Electrum address for wallets: '
+                                '$endpoint\nIn the Electrum wallet, enter '
+                                '$walletServer',
                             onPressed: copyEndpoint,
                           ),
                         ),

@@ -1376,7 +1376,7 @@ void main() {
     }
     // Descriptors are masked until revealed.
     expect(find.textContaining(FakeKeys.xpub), findsNothing);
-    expect(find.text('127.0.0.1:50001'), findsOneWidget); // mainnet default
+    expect(find.text('127.0.0.1:50001:t'), findsOneWidget); // mainnet default
   });
 
   testWidgets('A synced wallet shows Core\'s balance, addresses '
@@ -1697,6 +1697,14 @@ void main() {
     await tester.pump();
     expect(copied, 'tcp://127.0.0.1:60001');
     await tester.pumpAndSettle();
+    // The Electrum wallet takes neither form above; the message names its own.
+    expect(
+      find.textContaining('In the Electrum wallet, enter 127.0.0.1:60001:t'),
+      findsOneWidget,
+    );
+    // Let the two-line message go before tapping what it covers.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('View Peers'));
     await tester.tap(find.text('View Peers'));
@@ -1782,6 +1790,51 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text(shown), findsOneWidget, reason: item);
     }
+  });
+
+  // Regression: a tester typed the console's tcp:// URL, then a bare
+  // host:port, into Electrum, which reads the latter as SSL (2026-12-11).
+  testWidgets('the Electrum wallet server is shown with its ":t"', (
+    tester,
+  ) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester);
+
+    await tester.tap(find.text('Electrum').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('enter 127.0.0.1:50001:t'), findsOneWidget);
+    await tester.tap(find.text('Copy for Electrum'));
+    await tester.pumpAndSettle();
+    expect(copied, '127.0.0.1:50001:t');
+
+    await tester.tap(find.text('Wallet').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Connect a wallet'));
+    expect(find.text('127.0.0.1:50001:t'), findsOneWidget);
+    expect(
+      find.text('electrum --oneserver --server 127.0.0.1:50001:t'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Keep the ":t" at the end'), findsOneWidget);
+    expect(find.textContaining('URL 127.0.0.1, port 50001'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Add Peer refuses host names and sends addnode for an IP', (

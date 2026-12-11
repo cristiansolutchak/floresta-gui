@@ -1219,8 +1219,22 @@ class _ExternalWalletsPanel extends ConsumerWidget {
     final network = ref.watch(
       settingsControllerProvider.select((s) => s.network),
     );
-    final address = ref.watch(
-      settingsControllerProvider.select((s) => s.electrumAddress),
+    final port = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumPort),
+    );
+    final server = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumWalletServer),
+    );
+    final flag = _electrumNetworkFlag(network);
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
     );
     return Panel(
       title: 'Connect a wallet',
@@ -1228,34 +1242,78 @@ class _ExternalWalletsPanel extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Floresta runs an Electrum server for wallets on this computer. '
-            'It only knows about wallets whose descriptors you added above.',
+            'Floresta runs an Electrum server for wallets on this computer, '
+            'over plain TCP (no SSL). It only knows about wallets whose '
+            'descriptors you added above.',
             style: context.text.bodySmall,
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: KeyValueRow(
-                  'Electrum server (TCP)',
-                  address,
-                  mono: true,
-                ),
-              ),
-              CopyButton(text: address),
-            ],
-          ),
-          const KeyValueRow(
-            'Sparrow',
-            'Settings → Server → Private Electrum, then enter the address '
-                'above with SSL off.',
-          ),
-          if (_electrumNetworkFlag(network) case final flag?)
-            KeyValueRow(
-              'Electrum',
-              'electrum $flag--oneserver --server $address:t',
-              mono: true,
+          if (flag != null) ...[
+            const SizedBox(height: 16),
+            heading('Electrum'),
+            Text(
+              flag.isEmpty
+                  ? 'Open Tools → Network, turn off automatic server '
+                        'selection and enter this server:'
+                  : 'Electrum has to run in ${network.label} mode: start '
+                        'it with the command below, which also picks this '
+                        'server:',
+              style: context.text.bodySmall,
             ),
+            const SizedBox(height: 6),
+            _ServerValue(server, tooltip: 'Copy the server for Electrum'),
+            const SizedBox(height: 6),
+            Text(
+              'Keep the ":t" at the end: it tells Electrum to use plain TCP. '
+              'Without it Electrum tries SSL and cannot connect.',
+              style: context.text.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            CommandBlock('electrum $flag--oneserver --server $server'),
+          ],
+          const SizedBox(height: 16),
+          heading('Sparrow'),
+          Text(
+            'Settings → Server → Private Electrum: URL 127.0.0.1, port '
+            '$port, with SSL off.',
+            style: context.text.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          heading('Other wallets'),
+          KeyValueRow('Host', '127.0.0.1', mono: true),
+          KeyValueRow('Port', '$port (TCP, SSL off)', mono: true),
+        ],
+      ),
+    );
+  }
+}
+
+/// One value a wallet needs, large enough to read and copy at a glance.
+class _ServerValue extends StatelessWidget {
+  const _ServerValue(this.value, {required this.tooltip});
+  final String value;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+      decoration: BoxDecoration(
+        color: context.colors.sidebar,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: context.colors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SelectableText(
+              value,
+              style: monoStyle(
+                context,
+                size: 18,
+              ).copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          CopyButton(text: value, tooltip: tooltip),
         ],
       ),
     );

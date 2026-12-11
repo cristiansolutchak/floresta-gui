@@ -152,6 +152,11 @@ class _ConsolePageState extends ConsumerState<ConsolePage> {
     final repo = ref.watch(
       _rpc ? rpcConsoleRepositoryProvider : electrumConsoleRepositoryProvider,
     );
+    // The console's own URL is not what the Electrum wallet accepts, so the
+    // page names the form that is.
+    final walletServer = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumWalletServer),
+    );
     return DashPage(
       children: [
         DashPageHeader(
@@ -159,13 +164,34 @@ class _ConsolePageState extends ConsumerState<ConsolePage> {
           title: _rpc ? 'RPC Call Console' : 'Electrum Console',
           tag: _rpc ? const DashTag('Advanced') : null,
           subtitle: repo.endpoint,
+          actions: [
+            if (!_rpc)
+              DashButton(
+                'Copy for Electrum',
+                height: 32,
+                asset: DashIcons.copy,
+                style: DashButtonStyle.secondary,
+                tooltip:
+                    'Copy $walletServer, the server to enter in the '
+                    'Electrum wallet',
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: walletServer));
+                  if (context.mounted) {
+                    showMessage(context, 'Copied $walletServer');
+                  }
+                },
+              ),
+          ],
           help: _rpc
               ? 'Some RPCs can modify node state (e.g. stop, addnode). '
                     'Ensure you know what a command does before running it. '
                     'Start with read-only commands.'
               : 'Requests go to the Electrum server of your own node. The '
                     'templates only read data; broadcasting a transaction '
-                    'asks first.',
+                    'asks first. To connect the Electrum wallet, enter '
+                    '$walletServer as its server (the ":t" means plain TCP). '
+                    'Wallet → Connect a wallet has the steps for Electrum '
+                    'and Sparrow.',
         ),
         const SizedBox(height: 24),
         if (_rpc) ...[
