@@ -56,7 +56,10 @@ class UtreexoPeerAttempt {
 ///
 /// - Utreexo bit, right network, height past the snapshot: `addnode add`
 ///   over v1 (v0.9.1 does not fall back to v1 on its own, and utreexod
-///   nodes may not speak v2);
+///   nodes may not speak v2). An added peer is a manual peer, which
+///   florestad keeps when a request times out;
+/// - while the node is more than 288 blocks behind, only nodes that serve
+///   old blocks (NODE_NETWORK and NODE_UTREEXO_ARCHIVE) are added;
 /// - a Utreexo node far behind the tip is held back while the node selects
 ///   its chain (it would stop selection from finishing), and added on a
 ///   later round;
@@ -78,22 +81,26 @@ class UtreexoPeerFinder {
   final ProbeAddress _probe;
   final int maxPerRound;
 
-  /// Seed results first (fresher), then the curated list, deduplicated.
+  /// Seed results first (fresher, at most [maxPerRound]), then the curated
+  /// list, deduplicated. The curated entries are never cut: the seed's list
+  /// was mostly stale on 2026-12-13 (one plain Bitcoin Core node, the rest
+  /// refused or closed the v1 handshake), and the curated archive nodes
+  /// are the ones a node far behind needs.
   Future<List<String>> candidates(BitcoinNetwork network) async {
-    final out = <String>{};
+    final seeded = <String>{};
     for (final seed in utreexoSeeds[network] ?? const <String>[]) {
       for (final ip in await _resolve('$utreexoSeedFilter.$seed')) {
-        out.add(
+        seeded.add(
           ip.contains(':')
               ? '[$ip]:${network.p2pPort}'
               : '$ip:${network.p2pPort}',
         );
       }
     }
-    for (final c in curatedUtreexoPeers[network] ?? const []) {
-      out.add(c.address);
-    }
-    return out.take(maxPerRound).toList();
+    return <String>{
+      ...seeded.take(maxPerRound),
+      for (final c in curatedUtreexoPeers[network] ?? const []) c.address,
+    }.toList();
   }
 
   Future<List<UtreexoPeerAttempt>> run(

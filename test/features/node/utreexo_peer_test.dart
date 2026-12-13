@@ -4,6 +4,7 @@ import 'package:floresta_gui/core/errors/failure.dart';
 import 'package:floresta_gui/features/node/data/p2p_version_probe.dart';
 import 'package:floresta_gui/features/node/data/utreexo_peer_finder.dart';
 import 'package:floresta_gui/features/node/domain/node_rpc_repository.dart';
+import 'package:floresta_gui/features/node/domain/peer.dart';
 import 'package:floresta_gui/features/node/domain/utreexo_peer.dart';
 import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,23 @@ const _utreexod = PeerProbe(
   services: 0x340d, // observed from 161.97.178.61:8333 on 2026-10-25
   userAgent: '/btcwire:0.5.0/utreexod:0.5.2/',
   height: 970486,
+);
+// Observed by v1 handshake on 2026-12-13 (45.77.242.77:8333 and
+// 91.98.226.36:8335): NETWORK|WITNESS|NETWORK_LIMITED|P2P_V2|UTREEXO|
+// UTREEXO_ARCHIVE plus bit 2.
+const _archive = PeerProbe(
+  protocolVersion: 70016,
+  services: 0x3c0d,
+  userAgent: '/btcwire:0.5.0/utreexod:0.6.0/',
+  height: 980028,
+);
+// /Ghost:2.1.3/ and /Satoshi:31.99.0/ on 2026-12-13: Utreexo, recent
+// blocks only.
+const _limited = PeerProbe(
+  protocolVersion: 70016,
+  services: 0x1c08,
+  userAgent: '/Ghost:2.1.3/',
+  height: 980028,
 );
 const _core = PeerProbe(
   protocolVersion: 70016,
@@ -118,6 +136,118 @@ void main() {
     });
   });
 
+  // Regression: a node ~1 700 blocks behind after ten days off only found
+  // NETWORK_LIMITED Utreexo peers, each dropped after Floresta's 2-minute
+  // request timeout (a tester's debug.log, mainnet 2026-12-11).
+  group('far behind, only Utreexo archive peers help', () {
+    test('needsUtreexoArchive: more than 288 blocks behind the tip', () {
+      expect(needsUtreexoArchive(validatedHeight: 977983, tip: 979728), isTrue);
+      expect(
+        needsUtreexoArchive(validatedHeight: 979500, tip: 979728),
+        isFalse,
+      );
+      expect(
+        needsUtreexoArchive(validatedHeight: 979440, tip: 979728),
+        isFalse, // exactly 288: a limited peer still has them
+      );
+      expect(needsUtreexoArchive(validatedHeight: 0, tip: null), isFalse);
+      // Before the snapshot applies, it counts from the snapshot.
+      expect(
+        needsUtreexoArchive(
+          validatedHeight: 0,
+          tip: 940100,
+          snapshotHeight: 939969,
+        ),
+        isFalse,
+      );
+    });
+
+    test('a limited Utreexo node is skipped while far behind', () {
+      expect(_limited.servesUtreexo, isTrue);
+      expect(_limited.servesUtreexoHistory, isFalse);
+      expect(_archive.servesUtreexoHistory, isTrue);
+      expect(_utreexod.servesUtreexoHistory, isTrue); // 0x340d
+      expect(
+        judgeUtreexoCandidate(
+          _limited,
+          network: BitcoinNetwork.bitcoin,
+          validatedHeight: 977983,
+          consensusTip: 979728,
+        ),
+        UtreexoCandidateVerdict.noHistory,
+      );
+      expect(
+        judgeUtreexoCandidate(
+          _archive,
+          network: BitcoinNetwork.bitcoin,
+          validatedHeight: 977983,
+          consensusTip: 979728,
+        ),
+        UtreexoCandidateVerdict.usable,
+      );
+      // Near the tip a limited node has what is needed.
+      expect(
+        judgeUtreexoCandidate(
+          _limited,
+          network: BitcoinNetwork.bitcoin,
+          validatedHeight: 979700,
+          consensusTip: 979728,
+        ),
+        UtreexoCandidateVerdict.usable,
+      );
+    });
+
+    test('the bridge\'s archive bit without NODE_NETWORK is not enough', () {
+      // /bridge:0.1.3/ advertised WITNESS|NETWORK_LIMITED|P2P_V2|0x3000 and
+      // timed out like the rest.
+      const bridge = PeerProbe(
+        protocolVersion: 70016,
+        services: 0x3c08,
+        userAgent: '/bridge:0.1.3/',
+        height: 979708,
+      );
+      expect(bridge.servesUtreexoHistory, isFalse);
+    });
+
+    Peer peer(String address, List<String> services) => Peer(
+      id: 0,
+      address: address,
+      userAgent: '',
+      inbound: false,
+      kind: 'regular',
+      state: 'Ready',
+      transport: 'V1',
+      initialHeight: 979728,
+      services: services,
+    );
+
+    test('usefulUtreexoPeers counts what can serve the node now', () {
+      final ready = [
+        peer('45.77.242.77:8333', ['NETWORK', 'WITNESS', '0x3000']),
+        peer('209.50.50.67:8333', ['WITNESS', 'NETWORK_LIMITED', '0x1000']),
+        peer('1.2.3.4:8333', ['NETWORK', 'WITNESS']),
+      ];
+      List<String> useful({required bool far, Set<String> v = const {}}) => [
+        for (final p in usefulUtreexoPeers(
+          ready,
+          verified: v,
+          needArchive: far,
+        ))
+          p.address,
+      ];
+      expect(useful(far: true), ['45.77.242.77:8333']);
+      // Verified by the app counts only near the tip.
+      expect(useful(far: true, v: {'209.50.50.67:8333'}), [
+        '45.77.242.77:8333',
+      ]);
+      expect(useful(far: false, v: {'209.50.50.67:8333'}), [
+        '45.77.242.77:8333',
+        '209.50.50.67:8333',
+      ]);
+      expect(useful(far: false), ['45.77.242.77:8333']);
+    });
+  });
+
   group('shouldSeekUtreexoPeers', () {
     final now = DateTime(2026, 10, 25, 12);
     bool seek({
@@ -187,6 +317,34 @@ void main() {
         ),
         isEmpty,
         reason: 'nobody verified would take over',
+      );
+    });
+
+    // A tester's node with the two archive peers still crawled (mainnet
+    // 2026-12-13): proof requests also went to limited Utreexo peers, each
+    // costing florestad's 2-minute timeout, and validation never stalled
+    // long enough for the rule above.
+    test('far behind it drops limited peers without waiting for a stall', () {
+      const archive = (address: '45.77.242.77:8333', utreexo: true);
+      const ghost = (address: '209.50.50.67:8333', utreexo: true);
+      expect(
+        stalledUtreexoPeersToDrop(
+          connected: [archive, ghost, core],
+          verified: {'45.77.242.77:8333'},
+          stalledFor: const Duration(seconds: 30),
+          needArchive: true,
+        ),
+        ['209.50.50.67:8333'],
+      );
+      expect(
+        stalledUtreexoPeersToDrop(
+          connected: [ghost, core],
+          verified: {'45.77.242.77:8333'},
+          stalledFor: null,
+          needArchive: true,
+        ),
+        isEmpty,
+        reason: 'no archive peer would take over',
       );
     });
   });
@@ -447,6 +605,8 @@ void main() {
       () async {
         final rpc = FakeNodeRpcRepository();
         final probes = <String, PeerProbe>{
+          '45.77.242.77': _archive,
+          '91.98.226.36': _archive,
           '161.97.178.61': _utreexod,
           '189.44.63.101': const PeerProbe.failed(noVersionReply),
           '195.26.240.213': _core,
@@ -459,7 +619,7 @@ void main() {
             return ['189.44.63.101', '195.26.240.213', '1.228.21.110'];
           },
           probe: (host, port, network) async {
-            expect(port, 8333);
+            expect(port, host == '91.98.226.36' ? 8335 : 8333);
             return probes[host]!;
           },
         );
@@ -468,9 +628,14 @@ void main() {
           ('189.44.63.101:8333', null), // v2-only: never added
           ('195.26.240.213:8333', null),
           ('1.228.21.110:8333', null),
-          ('161.97.178.61:8333', 'add'), // curated, verified again here
+          // Curated, each verified again here.
+          ('45.77.242.77:8333', 'add'),
+          ('91.98.226.36:8335', 'add'),
+          ('161.97.178.61:8333', 'add'),
         ]);
         expect(rpc.addNodeCalls, [
+          ('45.77.242.77:8333', AddNodeCommand.add, false),
+          ('91.98.226.36:8335', AddNodeCommand.add, false),
           ('161.97.178.61:8333', AddNodeCommand.add, false),
         ]);
       },
@@ -491,7 +656,7 @@ void main() {
           inSelection: true,
           consensusTip: 973511,
         );
-        expect(held.single.action, isNull);
+        expect(held.map((a) => a.action), everyElement(isNull));
         expect(rpc.addNodeCalls, isEmpty);
 
         final later = await finder.run(
@@ -499,7 +664,7 @@ void main() {
           validatedHeight: 940045,
           consensusTip: 973511,
         );
-        expect(later.single.action, 'add');
+        expect(later.map((a) => a.action), everyElement('add'));
       },
     );
 
@@ -518,6 +683,41 @@ void main() {
       },
     );
 
+    test('far behind: adds archive nodes only (mainnet 2026-12-11)', () async {
+      final rpc = FakeNodeRpcRepository();
+      final finder = UtreexoPeerFinder(
+        rpc: rpc,
+        resolve: (_) async => ['209.50.50.67'],
+        probe: (host, _, _) async => switch (host) {
+          '209.50.50.67' => _limited,
+          '161.97.178.61' => const PeerProbe.failed(noVersionReply),
+          _ => _archive,
+        },
+      );
+      final attempts = await finder.run(
+        BitcoinNetwork.bitcoin,
+        validatedHeight: 977983,
+        consensusTip: 979728,
+      );
+      expect(attempts.map((a) => (a.address, a.action)), [
+        ('209.50.50.67:8333', null), // limited: cannot serve these blocks
+        ('45.77.242.77:8333', 'add'),
+        ('91.98.226.36:8335', 'add'),
+        ('161.97.178.61:8333', null), // no v1 answer on 2026-12-13
+      ]);
+    });
+
+    test('a long seed answer never pushes the curated peers out', () async {
+      final finder = UtreexoPeerFinder(
+        rpc: FakeNodeRpcRepository(),
+        resolve: (_) async => [for (var i = 1; i <= 20; i++) '10.0.0.$i'],
+        probe: (_, _, _) async => const PeerProbe.failed('unused'),
+      );
+      final list = await finder.candidates(BitcoinNetwork.bitcoin);
+      expect(list, hasLength(finder.maxPerRound + 3));
+      expect(list, containsAll(['45.77.242.77:8333', '91.98.226.36:8335']));
+    });
+
     test('does not re-add peers the node already has', () async {
       final rpc = FakeNodeRpcRepository();
       final finder = UtreexoPeerFinder(
@@ -527,7 +727,10 @@ void main() {
       );
       final attempts = await finder.run(
         BitcoinNetwork.bitcoin,
-        alreadyConnected: {'161.97.178.61:8333'},
+        alreadyConnected: {
+          for (final c in curatedUtreexoPeers[BitcoinNetwork.bitcoin]!)
+            c.address,
+        },
       );
       expect(attempts, isEmpty);
       expect(rpc.addNodeCalls, isEmpty);
