@@ -6,9 +6,11 @@ import '../../../shared/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/dash.dart';
 import '../../../shared/widgets/status_motion.dart';
+import '../domain/node_readiness.dart';
 import '../domain/node_status.dart';
 import '../domain/peer.dart';
 import '../domain/sync_progress.dart';
+import '../domain/utreexo_peer.dart';
 import 'node_controller.dart';
 import 'node_status_banner.dart';
 import 'overview_page.dart';
@@ -470,6 +472,18 @@ class _ExplainCard extends ConsumerWidget {
   }
 }
 
+/// The Sync details' "Utreexo peers" value: how many are connected and how
+/// many can serve what the node needs ([usefulUtreexoPeers]).
+String utreexoPeersText({
+  required int connected,
+  required int useful,
+  required bool needArchive,
+}) => needArchive
+    ? '$connected connected, $useful archive (it wants $minUtreexoPeers; '
+          'blocks this old need archive peers)'
+    : '$connected connected, $useful known to serve proofs (it wants '
+          '$minUtreexoPeers)';
+
 /// What this node checked itself versus accepted from the snapshot, peers
 /// that serve proofs, and the chain facts the node reports.
 class _DetailsCard extends ConsumerWidget {
@@ -515,14 +529,23 @@ class _DetailsCard extends ConsumerWidget {
               ),
             if (readiness.snapshotHeight > 0 || search.lastAttempt != null)
               DashDetailRow('Utreexo peers', () {
-                final connected = (status.peers ?? const [])
-                    .where((p) => p.isReady && p.supportsUtreexo)
-                    .toList();
-                final verified = connected
-                    .where((p) => search.added.contains(p.address))
-                    .length;
-                return '${connected.length} connected, $verified verified by '
-                    'the app (2 verified wanted)';
+                final ready = (status.peers ?? const <Peer>[]).where(
+                  (p) => p.isReady,
+                );
+                final needArchive = needsUtreexoArchive(
+                  validatedHeight: chain.validatedHeight,
+                  tip: readiness.peerTip,
+                  snapshotHeight: readiness.snapshotHeight,
+                );
+                return utreexoPeersText(
+                  connected: ready.where((p) => p.supportsUtreexo).length,
+                  useful: usefulUtreexoPeers(
+                    ready,
+                    verified: search.added.toSet(),
+                    needArchive: needArchive,
+                  ).length,
+                  needArchive: needArchive,
+                );
               }()),
             if (search.restarts.isNotEmpty)
               DashDetailRow(

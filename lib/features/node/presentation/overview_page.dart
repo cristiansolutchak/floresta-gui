@@ -18,6 +18,7 @@ import '../domain/peer.dart';
 import '../domain/preflight.dart';
 import '../domain/swift_sync.dart';
 import '../domain/sync_progress.dart';
+import '../domain/utreexo_peer.dart';
 import 'node_controller.dart';
 import 'node_status_banner.dart';
 
@@ -580,15 +581,27 @@ class StalledNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final utreexo =
-        status.peers?.where((p) => p.isReady && p.supportsUtreexo).length ?? 0;
-    final ready = status.peers?.where((p) => p.isReady).length ?? 0;
+    final readyPeers = status.peers?.where((p) => p.isReady).toList() ?? [];
+    final utreexo = readyPeers.where((p) => p.supportsUtreexo).length;
+    final ready = readyPeers.length;
+    final validated = status.chain?.validatedHeight ?? 0;
+    final tip = readiness.peerTip;
+    final archive = readyPeers.where((p) => p.servesUtreexoHistory).length;
+    final needArchive =
+        tip != null &&
+        needsUtreexoArchive(
+          validatedHeight: validated,
+          tip: tip,
+          snapshotHeight: readiness.snapshotHeight,
+        );
     return Notice(
       tone: Tone.danger,
       title: 'The node is not making progress',
       message:
           'Heights have not changed for ${formatDuration(idle)}. '
-          '${readiness.missingUtreexoPeers
+          '${needArchive && archive < minUtreexoPeers
+              ? archiveNeededText(behind: tip - validated, archive: archive)
+              : readiness.missingUtreexoPeers
               ? 'Floresta needs at least $minUtreexoPeers peers that serve Utreexo proofs to verify new blocks, and has $utreexo right now. Floresta\'s own list of such peers is out of date, so this app also looks for them and adds the ones it can verify (see Sync). Progress depends on how many such peers are online, not on your setup.'
               : ready == 0
               ? 'It has no connected peers: check your internet connection or firewall.'
@@ -596,3 +609,16 @@ class StalledNotice extends StatelessWidget {
     );
   }
 }
+
+/// Why a node far behind waits, and what helps: older blocks need Utreexo
+/// archive peers ([needsUtreexoArchive]), which are rare.
+String archiveNeededText({required int behind, required int archive}) =>
+    'Floresta is about ${formatInt(behind)} blocks behind the network. '
+    'Proofs for blocks older than about two days ($limitedPeerDepth blocks) '
+    'come only from Utreexo archive peers, and few are online: it has '
+    '$archive of the $minUtreexoPeers it wants. Other Utreexo peers keep '
+    'only recent blocks, so Floresta drops each one after two minutes '
+    'without an answer. This app adds the archive peers it knows of and can '
+    'reach (see Sync). If none answers, add one in Peers → Add Peer: '
+    'Bitnodes (bitnodes.io) lists nodes with the Utreexo archive service. '
+    'Restarting the node does not help.';
