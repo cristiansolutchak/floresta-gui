@@ -156,6 +156,40 @@ void main() {
       expect(peer.transport, 'V2');
     });
 
+    test('archive Utreexo peers are told apart (mainnet 2026-12-11)', () {
+      bool archive(String services, [List<String>? names]) => RpcModels.peer({
+        ...peerJson,
+        'services': services,
+        'servicesnames': names,
+      }).servesUtreexoHistory;
+      // Shapes from a tester's master@3a47993 debug.log and our handshake.
+      expect(
+        archive('ServiceFlags(NETWORK|WITNESS|NETWORK_LIMITED|P2P_V2|0x3000)'),
+        isTrue,
+      );
+      // /bridge:0.1.3/: the archive bit, but only recent blocks.
+      expect(
+        archive('ServiceFlags(WITNESS|NETWORK_LIMITED|P2P_V2|0x3000)'),
+        isFalse,
+      );
+      // NETWORK_LIMITED is not NETWORK.
+      expect(
+        archive('ServiceFlags(WITNESS|NETWORK_LIMITED|P2P_V2|0x1000)'),
+        isFalse,
+      );
+      // Master's hex mask + names.
+      expect(
+        archive('0000000000003c0d', ['NETWORK', 'WITNESS', 'NETWORK_LIMITED']),
+        isTrue,
+      );
+      expect(
+        archive('0000000000001c08', ['WITNESS', 'NETWORK_LIMITED']),
+        isFalse,
+      );
+      // Named by newer upstreams.
+      expect(archive('ServiceFlags(NETWORK|UTREEXO|UTREEXO_ARCHIVE)'), isTrue);
+    });
+
     test('service flags as florestad really sends them', () {
       List<String> f(String s) => RpcModels.serviceFlags(s, null);
       // Captured on signet: no Utreexo peers among these.

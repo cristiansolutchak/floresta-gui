@@ -41,6 +41,22 @@ class Peer extends Equatable {
     return bits != null && (bits >> 12) & BigInt.one == BigInt.one;
   });
 
+  /// Serves Utreexo proofs for old blocks: NODE_NETWORK (bit 0) and
+  /// NODE_UTREEXO_ARCHIVE (bit 13, `service_flags::UTREEXO_ARCHIVE`), as the
+  /// utreexod archive nodes advertise. A NODE_NETWORK_LIMITED peer keeps
+  /// only the last 288 blocks (BIP-0159).
+  bool get servesUtreexoHistory =>
+      supportsUtreexo && _has(0, 'NETWORK') && _has(13, 'UTREEXO_ARCHIVE');
+
+  /// Bit [bit] by [name], or inside a hex part (`0x3000`, or master's full
+  /// mask `0x3c0d`).
+  bool _has(int bit, String name) => services.any((s) {
+    if (s.toUpperCase() == name) return true;
+    if (!s.startsWith('0x')) return false;
+    final bits = BigInt.tryParse(s.substring(2), radix: 16);
+    return bits != null && (bits >> bit) & BigInt.one == BigInt.one;
+  });
+
   @override
   List<Object?> get props => [id, address, state];
 }

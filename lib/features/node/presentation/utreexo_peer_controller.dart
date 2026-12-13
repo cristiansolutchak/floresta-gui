@@ -85,6 +85,12 @@ class UtreexoPeerController extends Notifier<UtreexoPeerSearch> {
     final peers = status.peers ?? const [];
     final ready = peers.where((p) => p.isReady).toList();
     final network = ref.read(settingsControllerProvider).network;
+    final needArchive = _needsArchive(status);
+    final useful = usefulUtreexoPeers(
+      ready,
+      verified: state.added.toSet(),
+      needArchive: needArchive,
+    );
     final seek = shouldSeekUtreexoPeers(
       ownNode:
           status.process is ProcessRunning &&
@@ -92,18 +98,16 @@ class UtreexoPeerController extends Notifier<UtreexoPeerSearch> {
           !status.isExternallyManaged,
       network: network,
       connectedPeers: ready.length,
-      // Only peers the app verified count: silent Utreexo peers (seen on
-      // mainnet: /bridge:0.1.3/) also advertise the bit and would otherwise
-      // satisfy the target while serving no proofs.
-      utreexoPeers: ready
-          .where((p) => p.supportsUtreexo && state.added.contains(p.address))
-          .length,
+      // Only peers that can serve what the node needs count: silent Utreexo
+      // peers (seen on mainnet: /bridge:0.1.3/) also advertise the bit and
+      // would otherwise satisfy the target while serving no proofs.
+      utreexoPeers: useful.length,
       now: DateTime.now(),
       lastAttempt: state.lastAttempt,
     );
     final inSelection = _inSelection(status);
     final forkDrop = _forkPeers(status, ready, inSelection);
-    _maybeDrop(status, ready);
+    _maybeDrop(status, ready, useful, needArchive: needArchive);
     _maybeDropForkPeers(status, forkDrop);
     _maybeRestart(status, inSelection, blockingPeers: forkDrop.length);
     if (!seek || _inFlight) return;
@@ -221,26 +225,47 @@ class UtreexoPeerController extends Notifier<UtreexoPeerSearch> {
     }());
   }
 
-  void _maybeDrop(NodeStatus status, List<Peer> ready) {
+  /// Whether the node is far enough behind to need Utreexo archive peers
+  /// ([needsUtreexoArchive]).
+  bool _needsArchive(NodeStatus status) {
+    final readiness = ref.read(nodeReadinessProvider);
+    return needsUtreexoArchive(
+      validatedHeight: status.chain?.validatedHeight ?? 0,
+      tip: readiness.peerTip,
+      snapshotHeight: readiness.snapshotHeight,
+    );
+  }
+
+  void _maybeDrop(
+    NodeStatus status,
+    List<Peer> ready,
+    List<Peer> useful, {
+    required bool needArchive,
+  }) {
     final chain = status.chain;
     final since = status.lastProgressAt;
     final now = DateTime.now();
     if (status.isExternallyManaged ||
         chain == null ||
         !chain.initialBlockDownload ||
-        chain.validatedHeight == 0 ||
-        since == null) {
+        chain.validatedHeight == 0) {
       return;
     }
-    if (_lastDrop case final last? when now.difference(last).inMinutes < 3) {
+    // Far behind, a peer that cannot serve old blocks costs 2 minutes per
+    // request sent to it, so it goes soon; otherwise wait out a stall.
+    final gap = needArchive
+        ? const Duration(seconds: 20)
+        : const Duration(minutes: 3);
+    if (_lastDrop case final last? when now.difference(last) < gap) {
       return;
     }
     final drop = stalledUtreexoPeersToDrop(
       connected: [
         for (final p in ready) (address: p.address, utreexo: p.supportsUtreexo),
       ],
-      verified: state.added.toSet(),
-      stalledFor: now.difference(since),
+      verified: {for (final p in useful) p.address},
+      stalledFor: since == null ? null : now.difference(since),
+      needArchive: needArchive,
     );
     if (drop.isEmpty) return;
     _lastDrop = now;

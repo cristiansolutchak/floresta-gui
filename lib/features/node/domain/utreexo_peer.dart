@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:equatable/equatable.dart';
 
 import '../../settings/domain/bitcoin_network.dart';
+import 'peer.dart';
 
 /// Probe error when a node accepted the connection but closed it without a
 /// v1 `version`: typical of nodes that only speak the v2 (BIP-324)
@@ -11,6 +12,56 @@ const noVersionReply = 'closed before sending version';
 
 /// NODE_UTREEXO service bit (BIP-0183 draft; florestad `service_flags`).
 const nodeUtreexoBit = 1 << 12;
+
+/// NODE_NETWORK: the node serves the whole block history.
+const nodeNetworkBit = 1 << 0;
+
+/// NODE_UTREEXO_ARCHIVE (`floresta-common` `service_flags::UTREEXO_ARCHIVE =
+/// 1 << 13`): the node serves Utreexo proofs for old blocks too.
+const nodeUtreexoArchiveBit = 1 << 13;
+
+/// Blocks a NODE_NETWORK_LIMITED peer keeps (BIP-0159).
+const limitedPeerDepth = 288;
+
+/// Whether the node needs Utreexo peers that serve old blocks: more than
+/// [limitedPeerDepth] blocks separate what it has verified (or the
+/// snapshot it starts from) and the network [tip].
+///
+/// florestad asks *any* NODE_UTREEXO peer for each block's proof
+/// (`blocks.rs` `request_block_proof`, `send_to_fast_peer(UTREEXO)`, the
+/// same from `3a47993` to master `1ef2835`, 2026-12-11) [SRC]. On mainnet
+/// in December 2026 the Utreexo peers it found were NETWORK_LIMITED
+/// (`/bridge:0.1.3/`, `/Ghost:2.1.3/`): a tester's node, about 1 700 blocks
+/// behind after ten days off, dropped each of them ~129 s after it
+/// connected (the sync node's 2-minute request timeout, `sync_ctx.rs`
+/// `REQUEST_TIMEOUT`) and never caught up until two utreexod archive nodes
+/// were added by hand [EXP, the tester's debug.log, 2026-12-11].
+bool needsUtreexoArchive({
+  required int validatedHeight,
+  required int? tip,
+  int snapshotHeight = 0,
+}) =>
+    tip != null &&
+    tip - max(validatedHeight, snapshotHeight) > limitedPeerDepth;
+
+/// Connected Utreexo peers that can give the node the proofs it needs now.
+///
+/// Advertising the Utreexo bit is not enough: silent peers
+/// (`/bridge:0.1.3/`, mainnet 2026-10-25) advertise it and serve nothing,
+/// so a peer counts when the app verified it ([verified]) or when it
+/// advertises NODE_NETWORK and NODE_UTREEXO_ARCHIVE, as the utreexod
+/// archive nodes do. With [needArchive] only the latter count.
+List<Peer> usefulUtreexoPeers(
+  Iterable<Peer> ready, {
+  required Set<String> verified,
+  required bool needArchive,
+}) => [
+  for (final p in ready)
+    if (p.supportsUtreexo &&
+        (p.servesUtreexoHistory ||
+            (!needArchive && verified.contains(p.address))))
+      p,
+];
 
 /// What a node said about itself in its `version` message, or why it could
 /// not be asked.
@@ -54,6 +105,15 @@ class PeerProbe extends Equatable {
   bool get answered => error == null;
   bool get servesUtreexo => answered && services & nodeUtreexoBit != 0;
 
+  /// Serves Utreexo proofs for old blocks as well: NODE_NETWORK and
+  /// NODE_UTREEXO_ARCHIVE, as utreexod archive nodes advertise (`0x3c0d`,
+  /// seen 2026-12-13). `/bridge:0.1.3/` advertises the archive bit without
+  /// NODE_NETWORK and answered nothing.
+  bool get servesUtreexoHistory =>
+      servesUtreexo &&
+      services & nodeNetworkBit != 0 &&
+      services & nodeUtreexoArchiveBit != 0;
+
   @override
   List<Object?> get props => [
     protocolVersion,
@@ -67,7 +127,9 @@ class PeerProbe extends Equatable {
 /// Whether a probed node is worth handing to florestad as a
 /// Utreexo peer: it must serve Utreexo and have blocks this node still has
 /// to verify, i.e. a height above both the assume-utreexo snapshot and
-/// [validatedHeight] (+ [margin]). A node that is behind the network tip
+/// [validatedHeight] (+ [margin]). When the node is more than
+/// [limitedPeerDepth] blocks behind [consensusTip], it must also serve old
+/// blocks ([PeerProbe.servesUtreexoHistory], see [needsUtreexoArchive]). A node that is behind the network tip
 /// is still useful for the blocks it has: the utreexod peer that unblocked
 /// mainnet (2026-10-25) was ~2 600 blocks behind the tip and served 30 000
 /// needed proofs. An earlier "within 2016 blocks of the tip" rule wrongly
@@ -82,6 +144,14 @@ UtreexoCandidateVerdict judgeUtreexoCandidate(
 }) {
   if (!probe.answered) return UtreexoCandidateVerdict.unreachable;
   if (!probe.servesUtreexo) return UtreexoCandidateVerdict.notUtreexo;
+  if (!probe.servesUtreexoHistory &&
+      needsUtreexoArchive(
+        validatedHeight: validatedHeight,
+        tip: consensusTip,
+        snapshotHeight: network.assumeUtreexoHeight,
+      )) {
+    return UtreexoCandidateVerdict.noHistory;
+  }
   // While florestad selects the chain it waits for every peer to answer
   // `getheaders`; a utreexod that is behind ignores those (it only answers
   // once in sync, utreexod v0.5.2 `server.go` `OnGetHeaders`), so adding
@@ -103,6 +173,9 @@ enum UtreexoCandidateVerdict {
   usable,
   notUtreexo,
   tooFarBehind,
+
+  /// Keeps only recent blocks while the node needs older ones.
+  noHistory,
 
   /// Usable later: behind the tip while the node selects its chain.
   behindDuringSelection,
@@ -187,10 +260,25 @@ class CuratedUtreexoPeer {
 
 const curatedUtreexoPeers = <BitcoinNetwork, List<CuratedUtreexoPeer>>{
   BitcoinNetwork.bitcoin: [
+    // Archive nodes: NETWORK|UTREEXO|UTREEXO_ARCHIVE (0x3c0d), at the tip.
+    // Found by a tester on Bitnodes; they let a node ~1 700 blocks behind
+    // catch up when no Utreexo peer from the seeds could.
+    CuratedUtreexoPeer(
+      '45.77.242.77:8333',
+      verified: '2026-12-13',
+      note: 'utreexod 0.5.1, archive',
+    ),
+    CuratedUtreexoPeer(
+      '91.98.226.36:8335',
+      verified: '2026-12-13',
+      note: 'utreexod 0.6.0, archive, non-default port',
+    ),
     CuratedUtreexoPeer(
       '161.97.178.61:8333',
       verified: '2026-10-25',
-      note: 'utreexod 0.5.2, also listed by bitcoin.seed.dlsouza.lol',
+      note:
+          'utreexod 0.5.2, also listed by bitcoin.seed.dlsouza.lol; closed '
+          'the v1 handshake on 2026-12-13, so it is skipped until it answers',
     ),
   ],
 };
@@ -226,16 +314,24 @@ bool shouldSeekUtreexoPeers({
 /// ignored 130 of 130 `getuproof` requests while a utreexod peer answered
 /// 88 of 88; validation moved past the snapshot only after the bridge left.
 ///
-/// Returns the connected Utreexo peers the app has not verified, but only
-/// when validation has not advanced for [after] and at least one verified
-/// Utreexo peer is connected to take over. Disconnecting is reversible.
+/// Returns the connected Utreexo peers not in [verified] (see
+/// [usefulUtreexoPeers]), but only when at least one verified Utreexo peer
+/// is connected to take over, and validation has not advanced for [after].
+/// With [needArchive] it does not wait: far behind, a peer that keeps only
+/// recent blocks answers none of the node's proof requests, and each one
+/// sent to it holds validation for florestad's 2-minute timeout (every
+/// such peer in a tester's log, mainnet 2026-12-11). Disconnecting is
+/// reversible.
 List<String> stalledUtreexoPeersToDrop({
   required List<({String address, bool utreexo})> connected,
   required Set<String> verified,
   required Duration? stalledFor,
   Duration after = const Duration(minutes: 3),
+  bool needArchive = false,
 }) {
-  if (stalledFor == null || stalledFor < after) return const [];
+  if (!needArchive && (stalledFor == null || stalledFor < after)) {
+    return const [];
+  }
   final utreexo = [
     for (final p in connected)
       if (p.utreexo) p.address,
