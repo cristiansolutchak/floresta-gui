@@ -86,10 +86,20 @@ try {
   # Isolated keyring: never touches the user's GnuPG state.
   $env:GNUPGHOME = Join-Path $work 'gnupg'
   New-Item -ItemType Directory $env:GNUPGHOME | Out-Null
+  # Git for Windows' gpg (MSYS, the one CI uses) reads GNUPGHOME as a POSIX
+  # path: C:\x\gnupg is relative to the working folder there, /c/x/gnupg is
+  # not (seen 2026-12-18). Gpg4win's gpg takes the Windows path as it is.
+  if ((gpg --version | Out-String) -match '(?m)^Home: /') {
+    $env:GNUPGHOME = '/' + $env:GNUPGHOME.Substring(0, 1).ToLower() +
+      ($env:GNUPGHOME.Substring(2) -replace '\\', '/')
+  }
   # gpg and git verify-tag write to stderr, which Windows PowerShell 5.1
   # turns into terminating errors under 'Stop'; the checks below decide.
   $ErrorActionPreference = 'Continue'
-  foreach ($key in $SignerKeys) { gpg --batch --quiet --import $key 2>$null }
+  $gpgVersion = (gpg --version | Select-Object -First 1 | Out-String).Trim()
+  $imports = foreach ($key in $SignerKeys) {
+    "$(Split-Path -Leaf $key): $(gpg --batch --import $key 2>&1 | Out-String)"
+  }
   git -C $src fetch --quiet --force origin "refs/tags/${FlorestaTag}:refs/tags/$FlorestaTag"
   $commit = (git -C $src rev-parse "$FlorestaTag^{commit}" | Out-String).Trim()
   $status = git -C $src verify-tag --raw $FlorestaTag 2>&1 | Out-String
@@ -99,6 +109,10 @@ try {
   # VALIDSIG <sig-key-fpr> ... <primary-key-fpr> is the last field.
   $TagSigner = if ($valid) { ($valid.Trim() -split '\s+')[-1] } else { '' }
   if (-not $TagSigner -or $TagSignerPrimaries -cnotcontains $TagSigner) {
+    # Say why: the import and verify output are otherwise not shown.
+    Log "$gpgVersion, GNUPGHOME=$env:GNUPGHOME"
+    Log "gpg --import:`n$($imports -join "`n")"
+    Log "git verify-tag --raw $FlorestaTag`:`n$status"
     Die "$FlorestaTag is not validly signed by one of $($TagSignerPrimaries -join ', ')"
   }
   Log "$FlorestaTag signed by $TagSigner, commit $commit"
@@ -111,10 +125,28 @@ try {
   if ($LASTEXITCODE) { Die 'could not unpack the source' }
 
   rustup target add $Target --toolchain $RustVersion | Out-Null
-  $targetDir = Join-Path $Tools "release-target\$FlorestaTag\$Target"
+  # A short folder: libbitcoinkernel-sys builds Bitcoin Core with CMake and
+  # MSBuild, whose FileTracker fails past MAX_PATH (260). Under the user's
+  # .cache, with cargo adding the target name again, CMake's compiler check
+  # already hit it ("FTK1011", then "No CMAKE_CXX_COMPILER", 2026-12-18).
+  $targetDir = Join-Path $env:SystemDrive "fl-target\$FlorestaVersion"
   $env:CARGO_TARGET_DIR = $targetDir
   # Static C runtime: no vcruntime140.dll needed on users' machines.
   $env:RUSTFLAGS = '-C target-feature=+crt-static'
+  # libbitcoinkernel-sys runs cmake itself with fixed arguments, so Bitcoin
+  # Core came out with the DLL runtime (/MD) and florestad failed to link
+  # (__imp_realloc unresolved, 2026-12-18). Bitcoin Core picks the runtime
+  # from VCPKG_TARGET_TRIPLET (static for a "-static" triplet, as in its own
+  # vs2022-static preset) and overrides CMAKE_MSVC_RUNTIME_LIBRARY. CMake
+  # (3.21+) reads a default toolchain file from the environment; this one
+  # names the static triplet, which our Boost is built with anyway. Build
+  # options only: the upstream source is unchanged.
+  $toolchain = Join-Path $work 'msvc-static-crt.cmake'
+  @(
+    'set(VCPKG_TARGET_TRIPLET "x64-windows-static" CACHE STRING "")'
+    'set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")'
+  ) | Set-Content -Encoding ascii $toolchain
+  $env:CMAKE_TOOLCHAIN_FILE = $toolchain -replace '\\', '/'
   Log "building florestad $FlorestaTag for $Target"
   Push-Location "$work\src"
   cargo "+$RustVersion" build --release --locked -p florestad --target $Target
@@ -125,16 +157,28 @@ try {
   if (-not (Test-Path $bin)) { Die 'build produced no binary' }
 
   # 4. x64 image, system DLLs only (dumpbin from the VS developer prompt).
-  if (Get-Command dumpbin -ErrorAction SilentlyContinue) {
-    $headers = dumpbin /headers $bin | Out-String
+  # dumpbin is on PATH in the VS developer prompt; otherwise ask vswhere.
+  $dumpbin = (Get-Command dumpbin -ErrorAction SilentlyContinue).Source
+  if (-not $dumpbin) {
+    $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+    if (Test-Path $vswhere) {
+      $dumpbin = & $vswhere -latest -products * -find 'VC\Tools\MSVC\*\bin\HostX64\x64\dumpbin.exe' |
+        Select-Object -First 1
+    }
+  }
+  if ($dumpbin) {
+    $headers = & $dumpbin /headers $bin | Out-String
     if ($headers -notmatch '8664 machine \(x64\)') { Die 'not an x64 image' }
-    $deps = dumpbin /dependents $bin | Select-String '^\s+(\S+\.dll)\s*$' |
+    $deps = & $dumpbin /dependents $bin | Select-String '^\s+(\S+\.dll)\s*$' |
       ForEach-Object { $_.Matches[0].Groups[1].Value.ToLower() }
-    $system = '^(kernel32|advapi32|ws2_32|bcrypt|ntdll|userenv|ole32|oleaut32|shell32|user32|secur32|crypt32|iphlpapi|dbghelp|powrprof|psapi|api-ms-win-.*)\.dll$'
+    # bcryptprimitives: Rust's std gets random numbers from ProcessPrng
+    # there since 1.78 (Windows 10 and later ship it). combase: COM, for
+    # the known-folder lookups (Windows 8 and later).
+    $system = '^(kernel32|advapi32|ws2_32|bcrypt|bcryptprimitives|combase|ntdll|userenv|ole32|oleaut32|shell32|user32|secur32|crypt32|iphlpapi|dbghelp|powrprof|psapi|api-ms-win-.*)\.dll$'
+    Log "imports: $($deps -join ', ')"
     foreach ($d in $deps) {
       if ($d -notmatch $system) { Die "non-system DLL dependency: $d" }
     }
-    Log "imports: $($deps -join ', ')"
   } else {
     Die 'dumpbin not found: run from the x64 Native Tools prompt'
   }
