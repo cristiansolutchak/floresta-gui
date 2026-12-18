@@ -1,6 +1,6 @@
 {
   "FLORESTA_FLAVOR": "production",
   "FLORESTA_RELEASE_MANIFEST_URL": "https://raw.githubusercontent.com/cristiansolutchak/floresta-gui-release/main/florestad/rpc-cookie/manifest.json",
-  "FLORESTA_APP_MANIFEST_URL": "https://raw.githubusercontent.com/cristiansolutchak/floresta-gui-release/main/app/manifest.json",
+  "FLORESTA_APP_MANIFEST_URL": "https://raw.githubusercontent.com/cristiansolutchak/floresta-gui-release/main/app/floresta-gui/manifest.json",
   "FLORESTA_RELEASE_REDIRECT_HOSTS": ""
 }
