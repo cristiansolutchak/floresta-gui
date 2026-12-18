@@ -55,13 +55,16 @@ if ! ls "$artifacts"/florestad-v*-"$name".build-info.json >/dev/null 2>&1; then
   tool/release/build_florestad_artifact.sh "$target" "$artifacts"
 fi
 
-# 3. Fresh release directory with a newer serial than any before.
+# 3. Fresh release directory with a newer serial than any before. The serial
+# uses production's YYYYMMDDNN form (here NN = the UTC hour): epoch seconds
+# would be lower than a production serial this computer already accepted,
+# and the app refuses a lower one (anti-rollback).
 rm -rf "$release"
 mkdir -p "$release"
 for f in "$artifacts"/florestad-v*-"$name" "$artifacts"/florestad-v*-"$name".build-info.json; do
   cp "$f" "$release/"
 done
-"${tool[@]}" manifest --artifacts "$release" --serial "$(date +%s)" --valid-days 30 >/dev/null
+"${tool[@]}" manifest --artifacts "$release" --serial "$(date -u +%Y%m%d%H)" --valid-days 30 >/dev/null
 "${tool[@]}" sign --artifacts "$release" --key "$key" --key-id dev >/dev/null
 
 # 4. App configuration for development builds (gitignored).

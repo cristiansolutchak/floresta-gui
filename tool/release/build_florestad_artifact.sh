@@ -2,7 +2,7 @@
 # Builds one standalone florestad release artifact from the PGP-verified
 # upstream tag, and checks it before it can be listed in a manifest:
 #
-#   1. upstream tag signature: VALIDSIG by the pinned primary key;
+#   1. upstream tag signature: VALIDSIG by one of the pinned primary keys;
 #   2. tag -> pinned commit;
 #   3. build from a `git archive` export (no .git; version from Cargo.toml);
 #   4. architecture, minimum OS and dynamic-library allowlist (no /nix,
@@ -34,15 +34,26 @@ set -euo pipefail
 
 TOOLS_DIR="${FLORESTA_TOOLS_DIR:-$HOME/.cache/floresta-gui-tools}"
 FLORESTA_REPO="https://github.com/getfloresta/Floresta.git"
-FLORESTA_TAG="${FLORESTA_TAG:-v0.9.1}"
-FLORESTA_COMMIT="${FLORESTA_COMMIT:-bc2db8d07e72651f9981ce589c5688f4d575dc7a}"
+# Default: v0.10.0, the release production builds install (from the
+# florestad/rpc-cookie manifest; it needs the RPC cookie, which 0.0.1-beta
+# does not send).
+FLORESTA_TAG="${FLORESTA_TAG:-v0.10.0}"
+FLORESTA_COMMIT="${FLORESTA_COMMIT:-cff054c5d5eca0d703198ca5f3007c9edc7af664}"
 [[ "$FLORESTA_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
   { printf '[artifact] ERROR: FLORESTA_TAG must look like v1.2.3\n' >&2; exit 1; }
 [[ "$FLORESTA_COMMIT" =~ ^[0-9a-f]{40}$ ]] ||
   { printf '[artifact] ERROR: FLORESTA_COMMIT must be a full sha\n' >&2; exit 1; }
 FLORESTA_VERSION="${FLORESTA_TAG#v}"
-# Davidson Souza; the tag is signed by its subkey ABBB0415…F31869DC3DF97A86.
-TAG_SIGNER_PRIMARY="2C8E0F836FD7DBBBB9E9B2EF89964EC3AB22B2E3"
+# Upstream signers whose primary keys are pinned (public keys in tool/release/keys):
+#   - Davidson Souza; his tags are signed by subkey ABBB0415…F31869DC3DF97A86;
+#   - Christian Guimaraes ("Chris G."), who signed v0.10.0 (2026-11-23). His key
+#     was fetched from https://github.com/csgui.gpg and its fingerprint equals
+#     the one on the tag; GitHub lists the same key on the account that
+#     published the release.
+TAG_SIGNER_PRIMARIES=(
+  "2C8E0F836FD7DBBBB9E9B2EF89964EC3AB22B2E3"
+  "FD5F4F7E945FCB150B131ADB421710D4F343B287"
+)
 MACOS_MIN="11.0"
 MASTER_COMMIT="${FLORESTA_MASTER_COMMIT:-}"
 if [[ -n "$MASTER_COMMIT" ]]; then
@@ -52,7 +63,7 @@ fi
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
-SIGNER_KEY="$HERE/keys/davidson-souza.asc"
+SIGNER_KEYS=("$HERE"/keys/*.asc)
 
 log() { printf '\033[1m[artifact]\033[0m %s\n' "$*"; }
 die() { printf '[artifact] ERROR: %s\n' "$*" >&2; exit 1; }
@@ -104,7 +115,7 @@ fi
 # Isolated keyring: never touches the user's GnuPG state.
 export GNUPGHOME="$work/gnupg"
 mkdir -m 700 "$GNUPGHOME"
-gpg --batch --quiet --import "$SIGNER_KEY" 2>/dev/null
+gpg --batch --quiet --import "${SIGNER_KEYS[@]}" 2>/dev/null
 
 if [[ -n "$MASTER_COMMIT" ]]; then
   git -C "$src" fetch --quiet --force origin \
@@ -131,9 +142,13 @@ else
 fi
 # VALIDSIG <sig-key-fpr> ... <primary-key-fpr> is the last field.
 primary="$(printf '%s\n' "$status" | awk '$2 == "VALIDSIG" { print $NF }')"
-[[ "$primary" == "$TAG_SIGNER_PRIMARY" ]] ||
-  die "$ref_label is not validly signed by $TAG_SIGNER_PRIMARY"
-log "$ref_label signed by $TAG_SIGNER_PRIMARY, commit $commit"
+signer_ok=false
+for allowed in "${TAG_SIGNER_PRIMARIES[@]}"; do
+  [[ -n "$primary" && "$primary" == "$allowed" ]] && signer_ok=true
+done
+$signer_ok ||
+  die "$ref_label is not validly signed by a pinned key (got: ${primary:-none})"
+log "$ref_label signed by $primary, commit $commit"
 
 # --- 3. build from an export without .git --------------------------------------------
 git -C "$src" archive --format=tar -o "$work/source.tar" "$source_ref"
@@ -219,7 +234,7 @@ cat > "$OUT_DIR/$name.build-info.json" <<EOF
   "upstreamTag": "$FLORESTA_TAG",
   "upstreamRef": "$ref_label",
   "upstreamCommit": "$commit",
-  "tagSigner": "$TAG_SIGNER_PRIMARY",
+  "tagSigner": "$primary",
   "sourceTarSha256": "$source_sha",
   "rustc": "$(rustc --version)",
   "minOs": "$min_os",

@@ -2,7 +2,7 @@
 Builds the Windows x64 florestad release artifact from the PGP-verified
 upstream tag, with the same checks as tool/release/build_florestad_artifact.sh:
 
-  1. upstream tag signature: VALIDSIG by the pinned primary key;
+  1. upstream tag signature: VALIDSIG by one of the pinned primary keys;
   2. tag -> pinned commit;
   3. build from a `git archive` export (no .git);
   4. x64 PE image importing only Windows system DLLs (static C runtime, so
@@ -29,15 +29,17 @@ Run from "x64 Native Tools Command Prompt for VS 2022" -> powershell.
 
 -Tag and -Commit build another upstream release (both, from upstream's
 release page); the tag must still resolve to that commit and be VALIDSIG by
-the pinned key. .github/workflows/florestad-artifacts.yml runs it that way.
+one of the pinned keys. .github/workflows/florestad-artifacts.yml runs it
+that way. The default is v0.10.0, the release this app's production builds
+install (from the florestad/rpc-cookie manifest).
 
 Written 2026-10-27 without a Windows machine: NOT yet run. Validate it on
 Windows before publishing its output.
 #>
 param(
   [string]$OutDir = "$env:USERPROFILE\.cache\floresta-gui-tools\release-artifacts",
-  [string]$Tag = 'v0.9.1',
-  [string]$Commit = 'bc2db8d07e72651f9981ce589c5688f4d575dc7a'
+  [string]$Tag = 'v0.10.0',
+  [string]$Commit = 'cff054c5d5eca0d703198ca5f3007c9edc7af664'
 )
 $ErrorActionPreference = 'Stop'
 
@@ -47,13 +49,21 @@ $FlorestaCommit = $Commit
 if ($FlorestaTag -cnotmatch '^v\d+\.\d+\.\d+$') { Write-Error '-Tag must look like v1.2.3'; exit 1 }
 if ($FlorestaCommit -cnotmatch '^[0-9a-f]{40}$') { Write-Error '-Commit must be a full sha'; exit 1 }
 $FlorestaVersion = $FlorestaTag.TrimStart('v')
-$TagSignerPrimary = '2C8E0F836FD7DBBBB9E9B2EF89964EC3AB22B2E3'
+# Upstream signers whose primary keys are pinned (public keys in
+# tool\release\keys), as in tool/release/build_florestad_artifact.sh:
+#   - Davidson Souza; his tags are signed by subkey ABBB0415...F31869DC3DF97A86;
+#   - Christian Guimaraes ("Chris G."), who signed v0.10.0 (2026-11-23).
+$TagSignerPrimaries = @(
+  '2C8E0F836FD7DBBBB9E9B2EF89964EC3AB22B2E3',
+  'FD5F4F7E945FCB150B131ADB421710D4F343B287'
+)
 $RustVersion = '1.95.0'
 $Target = 'x86_64-pc-windows-msvc'
 $MinOs = '10.0.10240'   # Rust's MSVC target needs Windows 10
 $Tools = "$env:USERPROFILE\.cache\floresta-gui-tools"
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$SignerKey = Join-Path $Here '..\release\keys\davidson-souza.asc'
+$SignerKeys = @(Get-ChildItem (Join-Path $Here '..\release\keys') -Filter '*.asc' |
+  ForEach-Object { $_.FullName })
 
 function Log($m) { Write-Host "[artifact] $m" }
 function Die($m) { Write-Error "[artifact] ERROR: $m"; exit 1 }
@@ -79,17 +89,19 @@ try {
   # gpg and git verify-tag write to stderr, which Windows PowerShell 5.1
   # turns into terminating errors under 'Stop'; the checks below decide.
   $ErrorActionPreference = 'Continue'
-  gpg --batch --quiet --import $SignerKey 2>$null
+  foreach ($key in $SignerKeys) { gpg --batch --quiet --import $key 2>$null }
   git -C $src fetch --quiet --force origin "refs/tags/${FlorestaTag}:refs/tags/$FlorestaTag"
   $commit = (git -C $src rev-parse "$FlorestaTag^{commit}" | Out-String).Trim()
   $status = git -C $src verify-tag --raw $FlorestaTag 2>&1 | Out-String
   $ErrorActionPreference = 'Stop'
   if ($commit -ne $FlorestaCommit) { Die "$FlorestaTag points to $commit, expected $FlorestaCommit" }
   $valid = $status -split "`n" | Where-Object { $_ -match ' VALIDSIG ' } | Select-Object -First 1
-  if (-not $valid -or ($valid.Trim() -split '\s+')[-1] -ne $TagSignerPrimary) {
-    Die "$FlorestaTag is not validly signed by $TagSignerPrimary"
+  # VALIDSIG <sig-key-fpr> ... <primary-key-fpr> is the last field.
+  $TagSigner = if ($valid) { ($valid.Trim() -split '\s+')[-1] } else { '' }
+  if (-not $TagSigner -or $TagSignerPrimaries -cnotcontains $TagSigner) {
+    Die "$FlorestaTag is not validly signed by one of $($TagSignerPrimaries -join ', ')"
   }
-  Log "$FlorestaTag signed by $TagSignerPrimary, commit $commit"
+  Log "$FlorestaTag signed by $TagSigner, commit $commit"
 
   # 3. Build from an export without .git.
   git -C $src archive --format=tar -o "$work\source.tar" $FlorestaTag
@@ -145,7 +157,7 @@ try {
     artifact = $name; os = 'windows'; arch = 'x64'; rustTarget = $Target
     version = $FlorestaVersion; upstreamTag = $FlorestaTag
     upstreamRef = $FlorestaTag; upstreamCommit = $commit
-    tagSigner = $TagSignerPrimary; sourceTarSha256 = $sourceSha
+    tagSigner = $TagSigner; sourceTarSha256 = $sourceSha
     rustc = $rustc; minOs = $MinOs; sha256 = $sha; size = $size
     builtAt = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
   }

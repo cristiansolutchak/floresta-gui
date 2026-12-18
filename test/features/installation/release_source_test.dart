@@ -1,6 +1,7 @@
 @TestOn('mac-os || linux')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:blockchain_utils/blockchain_utils.dart'
@@ -101,6 +102,40 @@ void main() {
       )!;
       expect(s.redirectHosts, {'assets.example', 'cdn.example'});
     });
+
+    // florestad v0.10.0 needs the RPC cookie, which 0.0.1-beta does not send,
+    // and the beta ignores minAppVersion: its manifest must stay as it is.
+    // Builds that send the cookie read their own florestad manifest, and
+    // share the app manifest with the beta so it is offered the update.
+    test(
+      'production reads its own florestad manifest, the beta\'s app one',
+      () {
+        const betaFlorestad =
+            'https://raw.githubusercontent.com/cristiansolutchak/'
+            'floresta-gui-release/main/florestad/manifest.json';
+        final config =
+            jsonDecode(
+                  File('config/release/production.json').readAsStringSync(),
+                )
+                as Map<String, Object?>;
+        final source = ReleaseSource.resolve(
+          manifestUrl: config['FLORESTA_RELEASE_MANIFEST_URL']! as String,
+          appManifestUrl: config['FLORESTA_APP_MANIFEST_URL']! as String,
+          productionKeys: const [TrustedReleaseKey(id: 'k', publicKeyHex: '')],
+        )!;
+        expect(source.manifestUrl.toString(), isNot(betaFlorestad));
+        expect(
+          source.manifestUrl.toString(),
+          endsWith('/florestad/rpc-cookie/manifest.json'),
+        );
+        // The beta derives its app manifest from its florestad one.
+        expect(
+          source.appManifestUrl,
+          Uri.parse(betaFlorestad).resolve('../app/manifest.json'),
+        );
+        expect(config['FLORESTA_DEV_RELEASE_KEY'], isNull);
+      },
+    );
 
     test('this build has no compiled-in source', () {
       expect(ReleaseSource.fromEnvironment(), isNull);
