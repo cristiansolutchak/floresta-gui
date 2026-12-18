@@ -12,6 +12,7 @@ import '../../features/installation/domain/next_action.dart';
 import '../../features/installation/presentation/installation_providers.dart';
 import '../../features/installation/presentation/update_bar.dart';
 import '../../features/installation/presentation/update_controller.dart';
+import '../../features/node/domain/node_process_state.dart';
 import '../../features/node/domain/node_status.dart';
 import '../../features/node/presentation/node_controller.dart';
 import '../../features/node/presentation/status_labels.dart';
@@ -466,7 +467,10 @@ class _SidebarFooter extends ConsumerWidget {
       UpdateFloresta(:final installation) => installation.versionLabel,
       _ => null,
     };
-    final online = status.api == ApiReachability.reachable;
+    // Still answering RPC while it shuts down is not "Online".
+    final online =
+        status.api == ApiReachability.reachable &&
+        status.process is! ProcessStopping;
     final process = StatusLabels.process(status);
     final label = online ? 'Online' : process.label;
     final tone = online ? DashTone.success : DashToneColors.of(process.tone);

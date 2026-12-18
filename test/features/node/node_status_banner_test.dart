@@ -99,6 +99,34 @@ void main() {
     });
   });
 
+  group('a stop in progress', () {
+    // florestad keeps answering RPC while it shuts down, so the node still
+    // looks reachable and syncing; the label must say Stopping anyway.
+    const stopping = NodeStatus(
+      process: ProcessStopping(42),
+      api: ApiReachability.reachable,
+    );
+
+    test('wins over the readiness of the last RPC answer', () {
+      for (final stage in [
+        ReadinessStage.swiftSyncing,
+        ReadinessStage.validatingBlocks,
+        ReadinessStage.ready,
+      ]) {
+        final short = StatusLabels.short(NodeReadiness(stage), stopping);
+        expect(short.label, 'Stopping', reason: '$stage');
+        expect(StatusLabels.isActive(short), isTrue);
+      }
+    });
+
+    test('the banner says so and promises no background syncing', () {
+      final message = _message('Stopping', status: stopping);
+      expect(message, contains('shutting down'));
+      expect(message, isNot(contains('background')));
+      expect(bannerHeadline('Stopping'), 'Your node is stopping');
+    });
+  });
+
   group('stop and restart confirmations', () {
     final running = NodeStatus(
       process: ProcessRunning(42, DateTime(2026, 12, 3)),

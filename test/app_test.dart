@@ -1159,6 +1159,38 @@ void main() {
     expect(find.text('Stop'), findsOneWidget);
   });
 
+  testWidgets('stopping a node that still answers RPC says Stopping '
+      'everywhere, with a progress bar', (tester) async {
+    // florestad keeps answering RPC while it shuts down. Before, the banner
+    // kept saying "Your node is synchronizing" and the sidebar "Online".
+    final h = _Harness()
+      ..manager.adoptable = ProcessAdopted(321, DateTime(2026))
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester);
+    expect(find.text('Online'), findsOneWidget);
+    // The sync card has its own bar; count what the stop adds.
+    final bars = tester.widgetList(find.byType(LinearProgressIndicator)).length;
+
+    h.manager.emit(const ProcessStopping(321));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Your node is stopping'), findsOneWidget);
+    expect(find.text('Stopping'), findsWidgets); // header tag, sidebar, banner
+    expect(find.text('Online'), findsNothing);
+    expect(find.text('Your node is synchronizing'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(bars + 1));
+    // Nothing to press while it shuts down.
+    expect(find.text('Stop'), findsNothing);
+    expect(find.text('Restart'), findsNothing);
+
+    h.manager.emit(const ProcessStopped(0));
+    await tester.pumpAndSettle();
+    // (The fake RPC still answers, so the page falls back to the sync
+    // wording; what matters is that the stopping state is gone.)
+    expect(find.text('Your node is stopping'), findsNothing);
+  });
+
   testWidgets('sync panel separates the snapshot from own verification', (
     tester,
   ) async {
