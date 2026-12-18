@@ -67,46 +67,55 @@ class _ResetPanelState extends ConsumerState<ResetPanel> {
       required ResetScope scope,
       required VoidCallback? onPressed,
       bool danger = false,
-    }) => Padding(
-      padding: const EdgeInsets.only(bottom: 16),
-      child: Row(
+    }) {
+      final text = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: context.text.titleSmall),
-                const SizedBox(height: 2),
-                Text(body, style: context.text.bodySmall),
-              ],
-            ),
-          ),
-          const SizedBox(width: 16),
-          OutlinedButton(
-            style: danger
-                ? OutlinedButton.styleFrom(
-                    foregroundColor: context.colors.danger,
-                  )
-                : null,
-            onPressed: _busy == null ? onPressed : null,
-            child: _busy == scope
-                ? Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const SizedBox.square(
-                        dimension: 14,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(busyLabel),
-                    ],
-                  )
-                : Text(button),
-          ),
+          Text(title, style: context.text.titleSmall),
+          const SizedBox(height: 2),
+          Text(body, style: context.text.bodySmall),
         ],
-      ),
-    );
+      );
+      final action = OutlinedButton(
+        style: danger
+            ? OutlinedButton.styleFrom(foregroundColor: context.colors.danger)
+            : null,
+        onPressed: _busy == null ? onPressed : null,
+        child: _busy == scope
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(busyLabel),
+                ],
+              )
+            : Text(button),
+      );
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        // The button goes under the text on a phone, where side by side
+        // would leave the text only a few words wide.
+        child: LayoutBuilder(
+          builder: (context, box) => box.maxWidth < 420
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [text, const SizedBox(height: 8), action],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: text),
+                    const SizedBox(width: 16),
+                    action,
+                  ],
+                ),
+        ),
+      );
+    }
 
     return Panel(
       title: 'Reset and uninstall',

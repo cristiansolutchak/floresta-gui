@@ -363,6 +363,9 @@ class _WalletBirthdayField extends StatelessWidget {
         SizedBox(
           width: 320,
           child: DropdownButtonFormField<int?>(
+            // Fills the width it is given, so a long item ends in an
+            // ellipsis on a phone instead of overflowing.
+            isExpanded: true,
             initialValue: s.walletBirthdayYear,
             decoration: const InputDecoration(
               labelText: 'Wallet history starts in',

@@ -1870,6 +1870,57 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a phone gets a bottom bar and a More menu, not the sidebar', (
+    tester,
+  ) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester, size: const Size(390, 844));
+    expect(tester.takeException(), isNull);
+    // No sidebar, no desktop header actions.
+    expect(find.byTooltip('Collapse sidebar'), findsNothing);
+    expect(find.text('Copy Endpoint'), findsNothing);
+    // Four sections in the bar, the rest under More.
+    for (final item in ['Overview', 'Sync', 'Peers', 'Wallet', 'More']) {
+      expect(find.text(item).hitTestable(), findsWidgets, reason: item);
+    }
+    expect(find.text('RPC Console'), findsNothing);
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    for (final item in [
+      'RPC Console',
+      'Electrum',
+      'Logs',
+      'Settings',
+      'Help',
+      'Copy Endpoint',
+    ]) {
+      expect(find.text(item).hitTestable(), findsWidgets, reason: item);
+    }
+    // "Logs" is also a button on the Overview page; the menu's is the last.
+    await tester.tap(find.text('Logs').last);
+    await tester.pumpAndSettle();
+    expect(find.text('System Logs'), findsOneWidget);
+    // The sheet closed on the way.
+    expect(find.text('RPC Console'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Every screen fits a phone without overflowing.
+    for (final item in ['Overview', 'Sync', 'Peers', 'Wallet']) {
+      await tester.tap(find.text(item).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: item);
+    }
+    for (final item in ['RPC Console', 'Electrum', 'Settings', 'Help']) {
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: item);
+    }
+  });
+
   testWidgets('Add Peer refuses host names and sends addnode for an IP', (
     tester,
   ) async {

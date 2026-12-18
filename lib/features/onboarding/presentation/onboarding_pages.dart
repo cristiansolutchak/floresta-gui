@@ -620,6 +620,7 @@ class _ServicesStep extends StatelessWidget {
         ),
         if (filters && draft.network.isMainnet) ...[
           DropdownButtonFormField<int?>(
+            isExpanded: true,
             initialValue: draft.walletBirthdayYear,
             decoration: const InputDecoration(
               labelText: 'Wallet history starts in',
