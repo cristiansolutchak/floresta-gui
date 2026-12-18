@@ -251,6 +251,10 @@ void main() {
     await tapNext(tester);
     expect(find.textContaining('Electrum server'), findsOneWidget);
     expect(find.textContaining('Node API (RPC)'), findsOneWidget);
+    // florestad v0.10.0 needs the RPC cookie: the step must not say the
+    // RPC has no password any more.
+    expect(find.textContaining('has no password'), findsNothing);
+    expect(find.textContaining('cookie file Floresta writes'), findsOneWidget);
     expect(find.text('Always on'), findsNWidgets(2));
     expect(find.text('Remote RPC'), findsNothing);
     expect(find.text('Not offered in this version'), findsOneWidget);

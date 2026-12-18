@@ -459,8 +459,9 @@ class NodeController extends Notifier<NodeStatus> {
   /// Stops the node: supervised processes with escalation, an external node
   /// with the `stop` RPC only (the app has no handle to signal it).
   Future<Either<Failure, Unit>> stop() async {
-    // Never stop another account's node: the RPC has no authentication,
-    // so nothing else would prevent it.
+    // Never stop another account's node: v0.9.x's RPC has no
+    // authentication, so nothing else would prevent it (v0.10.0 answers
+    // another account's app with 401).
     if (state.api == ApiReachability.foreign && !state.process.isActive) {
       return Left(
         ProcessStateFailure(
