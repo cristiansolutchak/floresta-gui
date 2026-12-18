@@ -306,6 +306,38 @@ bool shouldSeekUtreexoPeers({
   return lastAttempt == null || now.difference(lastAttempt) >= every;
 }
 
+/// What to tell the user before a peer is added by hand.
+enum ManualPeerAdvice {
+  add,
+
+  /// Serves Utreexo proofs for recent blocks only.
+  keepsOnlyRecent,
+
+  /// The handshake failed, so what it serves is unknown.
+  unchecked,
+}
+
+/// A peer added in Peers is an `addnode` (manual) peer, which florestad
+/// never drops when a request to it times out (`peer_man.rs`
+/// `check_for_timeout`) [SRC `3a47993`]. Far behind ([needArchive]), a
+/// Utreexo peer that keeps only recent blocks then gets proof requests it
+/// cannot answer for as long as it stays, each holding validation for two
+/// minutes. A tester added every Utreexo node listed on Bitnodes by hand
+/// and the node crawled until a restart cleared the manual list (mainnet,
+/// 2026-12-13). Peers that do not serve Utreexo get no proof requests, so
+/// they are added without a word.
+ManualPeerAdvice adviseManualPeer(
+  PeerProbe probe, {
+  required bool needArchive,
+}) {
+  if (!needArchive) return ManualPeerAdvice.add;
+  if (!probe.answered) return ManualPeerAdvice.unchecked;
+  if (probe.servesUtreexo && !probe.servesUtreexoHistory) {
+    return ManualPeerAdvice.keepsOnlyRecent;
+  }
+  return ManualPeerAdvice.add;
+}
+
 /// Utreexo peers to disconnect because validation is stuck.
 ///
 /// florestad v0.9.1 asks a random Utreexo peer for each block's proof and

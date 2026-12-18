@@ -248,6 +248,32 @@ void main() {
     });
   });
 
+  group('adviseManualPeer (Add Peer)', () {
+    test('asks before a limited Utreexo peer only while far behind', () {
+      expect(
+        adviseManualPeer(_limited, needArchive: true),
+        ManualPeerAdvice.keepsOnlyRecent,
+      );
+      expect(
+        adviseManualPeer(_limited, needArchive: false),
+        ManualPeerAdvice.add,
+      );
+      expect(
+        adviseManualPeer(_archive, needArchive: true),
+        ManualPeerAdvice.add,
+      );
+      // No Utreexo bit: it gets no proof requests, so no harm.
+      expect(adviseManualPeer(_core, needArchive: true), ManualPeerAdvice.add);
+      expect(
+        adviseManualPeer(
+          const PeerProbe.failed(noVersionReply),
+          needArchive: true,
+        ),
+        ManualPeerAdvice.unchecked,
+      );
+    });
+  });
+
   group('shouldSeekUtreexoPeers', () {
     final now = DateTime(2026, 10, 25, 12);
     bool seek({

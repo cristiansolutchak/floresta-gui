@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme/dash_tokens.dart';
+import '../../../shared/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/dash.dart';
 import '../../settings/presentation/settings_controller.dart';
@@ -10,7 +11,9 @@ import '../domain/node_rpc_repository.dart';
 import '../domain/node_status.dart';
 import '../domain/peer.dart';
 import '../domain/peer_address.dart';
+import '../domain/utreexo_peer.dart';
 import 'node_controller.dart';
+import 'utreexo_peer_controller.dart';
 
 /// Peers, with Add Peer. florestad's `getpeerinfo` has no ping or last-seen time, so
 /// those slots show the connection kind and the peer's software instead.
@@ -120,6 +123,49 @@ class _PeersPageState extends ConsumerState<PeersPage> {
     );
   }
 
+  /// While the node is far behind, checks what [address] serves before it
+  /// becomes a manual peer, and asks first when it keeps only recent
+  /// blocks or cannot be checked ([adviseManualPeer]).
+  Future<bool> _confirmManualPeer(BuildContext context, String address) async {
+    final network = ref.read(settingsControllerProvider).network;
+    final validated =
+        ref.read(nodeControllerProvider).chain?.validatedHeight ?? 0;
+    final readiness = ref.read(nodeReadinessProvider);
+    final tip = readiness.peerTip;
+    if (tip == null ||
+        !needsUtreexoArchive(
+          validatedHeight: validated,
+          tip: tip,
+          snapshotHeight: readiness.snapshotHeight,
+        )) {
+      return true;
+    }
+    showMessage(context, 'Checking what $address serves…');
+    final target = splitPeerAddress(address, network.p2pPort);
+    final probe = await ref.read(peerProbeProvider)(
+      target.host,
+      target.port,
+      network,
+    );
+    if (!context.mounted) return false;
+    final behind = tip - validated;
+    return switch (adviseManualPeer(probe, needArchive: true)) {
+      ManualPeerAdvice.add => true,
+      ManualPeerAdvice.keepsOnlyRecent => confirm(
+        context,
+        title: 'This peer keeps only recent blocks',
+        message: keepsOnlyRecentText(behind),
+        confirmLabel: 'Add Anyway',
+      ),
+      ManualPeerAdvice.unchecked => confirm(
+        context,
+        title: 'Could not check this peer',
+        message: uncheckedPeerText(behind),
+        confirmLabel: 'Add Anyway',
+      ),
+    };
+  }
+
   Future<void> _addPeer(BuildContext context) async {
     final network = ref.read(settingsControllerProvider).network;
     final address = await showDialog<String>(
@@ -127,6 +173,8 @@ class _PeersPageState extends ConsumerState<PeersPage> {
       builder: (_) => _AddPeerDialog(example: '1.2.3.4:${network.p2pPort}'),
     );
     if (address == null || !context.mounted) return;
+    if (!await _confirmManualPeer(context, address)) return;
+    if (!context.mounted) return;
     final result = await ref
         .read(nodeRpcRepositoryProvider)
         .addNode(address, command: AddNodeCommand.add);
@@ -141,6 +189,22 @@ class _PeersPageState extends ConsumerState<PeersPage> {
     });
   }
 }
+
+/// Why a Utreexo peer with recent blocks only slows a node [behind] this
+/// many blocks when added by hand ([adviseManualPeer]).
+String keepsOnlyRecentText(int behind) =>
+    'Your node is about ${formatInt(behind)} blocks behind. This peer serves '
+    'Utreexo proofs only for the last $limitedPeerDepth blocks, and a peer '
+    'added here stays connected even when it cannot answer: each proof the '
+    'node asks it for holds sync up for two minutes. Add a Utreexo archive '
+    'peer instead.';
+
+/// The same when the handshake failed.
+String uncheckedPeerText(int behind) =>
+    'Your node is about ${formatInt(behind)} blocks behind, so it needs '
+    'Utreexo archive peers, and the app could not check what this peer '
+    'serves. A peer added here stays connected even when it cannot answer, '
+    'which slows sync if it keeps only recent blocks.';
 
 /// "Connected" for ready peers; v0.9.1 also reports "Awaiting" (handshake
 /// in progress) and "Banned".

@@ -164,6 +164,7 @@ class _Harness {
             return engine;
           }),
           // No DNS or P2P from widget tests.
+          peerProbeProvider.overrideWithValue((_, _, _) async => probeResult),
           utreexoPeerFinderProvider.overrideWithValue(
             UtreexoPeerFinder(
               rpc: rpc,
@@ -1861,6 +1862,86 @@ void main() {
       AddNodeCommand.add,
       false,
     ));
+  });
+
+  // Regression: a tester added every Utreexo node listed on Bitnodes by hand
+  // while ~1 700 blocks behind; the limited ones, kept as manual peers, held
+  // sync up until a restart cleared them (mainnet 2026-12-13).
+  testWidgets('Add Peer asks before a Utreexo peer that keeps only recent '
+      'blocks while the node is far behind', (tester) async {
+    Peer core(int id) => Peer(
+      id: id,
+      address: '10.0.0.$id:8333',
+      userAgent: '/Satoshi:31.1.0/',
+      inbound: false,
+      kind: 'regular',
+      state: 'Ready',
+      transport: 'V2',
+      initialHeight: 979728,
+      services: const ['NETWORK', 'WITNESS'],
+    );
+    final h = _Harness()
+      ..probeResult = const PeerProbe(
+        protocolVersion: 70016,
+        services: 0x1c08, // /Ghost:2.1.3/ on 2026-12-13
+        userAgent: '/Ghost:2.1.3/',
+        height: 979728,
+      )
+      ..rpc.info = Right(
+        RpcModels.blockchainInfo(
+          blockchainInfoJson(
+            chain: 'bitcoin',
+            blocks: 977983,
+            headers: 979728,
+            ibd: true,
+          ),
+        ),
+      )
+      ..rpc.peers = [core(1), core(2), core(3)];
+    await h.pump(tester);
+    await tester.tap(find.text('Peers').first);
+    await tester.pumpAndSettle();
+
+    Future<void> add(String address) async {
+      await tester.tap(find.text('Add Peer'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), address);
+      await tester.tap(find.text('Connect'));
+      await tester.pumpAndSettle();
+    }
+
+    List<String> added() => [for (final c in h.rpc.addNodeCalls) c.$1];
+
+    await add('209.50.50.67:8333');
+    expect(find.text('This peer keeps only recent blocks'), findsOneWidget);
+    expect(find.textContaining('about 1,745 blocks behind'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(added(), isNot(contains('209.50.50.67:8333')));
+
+    await add('209.50.50.67:8333');
+    await tester.tap(find.text('Add Anyway'));
+    await tester.pumpAndSettle();
+    expect(added(), contains('209.50.50.67:8333'));
+
+    // An archive node goes in without a question.
+    h.probeResult = const PeerProbe(
+      protocolVersion: 70016,
+      services: 0x3c0d,
+      userAgent: '/btcwire:0.5.0/utreexod:0.6.0/',
+      height: 979728,
+    );
+    await add('91.98.226.36:8335');
+    expect(find.text('This peer keeps only recent blocks'), findsNothing);
+    expect(added(), contains('91.98.226.36:8335'));
+
+    // A peer that does not answer the handshake is asked about too.
+    h.probeResult = const PeerProbe.failed(noVersionReply);
+    await add('194.163.132.180:8333');
+    expect(find.text('Could not check this peer'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(added(), isNot(contains('194.163.132.180:8333')));
   });
 
   testWidgets('RPC console runs templates and guards risky calls', (
