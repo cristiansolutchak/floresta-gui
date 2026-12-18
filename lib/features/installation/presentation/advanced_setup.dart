@@ -515,8 +515,8 @@ class _CheckResult extends StatelessWidget {
         : published.onAllInterfaces
         ? (
             'Container ${c.name} publishes port $port on every interface',
-            'Other computers on your network can reach the RPC, which has no '
-                'password. Publish it as 127.0.0.1:$port:${published.containerPort}.',
+            'Other computers on your network can reach the RPC and control '
+                'the node. Publish it as 127.0.0.1:$port:${published.containerPort}.',
             Tone.danger,
           )
         : (
