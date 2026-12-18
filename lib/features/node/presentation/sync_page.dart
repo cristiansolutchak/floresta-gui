@@ -77,20 +77,46 @@ class _StepCard extends ConsumerWidget {
         ? 'Needs the node API'
         : fractionMeaning(p, snapshotApplied: b?.snapshotApplied ?? false);
 
-    Widget stat(String label, Widget value) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(label, style: DashText.body(context)),
-            const SizedBox(height: 2),
-            value,
-          ],
-        ),
+    Widget stat(String label, Widget value) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: DashText.body(context)),
+          const SizedBox(height: 2),
+          value,
+        ],
       ),
     );
     Widget divider() => VerticalDivider(width: 1, color: t.border);
+    // Four figures in a row; on a phone, two rows of two, so a label like
+    // "Headers Downloaded" is not broken letter by letter.
+    Widget figures(List<Widget> four) => Container(
+      decoration: BoxDecoration(border: Border.all(color: t.border)),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          Widget line(List<Widget> cells) => IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < cells.length; i++) ...[
+                  if (i > 0) divider(),
+                  Expanded(child: cells[i]),
+                ],
+              ],
+            ),
+          );
+          if (box.maxWidth >= 520) return line(four);
+          return Column(
+            children: [
+              line(four.sublist(0, 2)),
+              Divider(height: 1, color: t.border),
+              line(four.sublist(2)),
+            ],
+          );
+        },
+      ),
+    );
 
     return DashCard(
       child: Column(
@@ -136,59 +162,48 @@ class _StepCard extends ConsumerWidget {
           else
             const SizedBox(height: 12),
           const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(border: Border.all(color: t.border)),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  stat(
-                    p?.leadingStat.label ?? 'Current Height',
-                    Text(
-                      p == null ? '—' : formatInt(p.leadingStat.value),
-                      style: DashText.value(context),
-                    ),
-                  ),
-                  divider(),
-                  stat(
-                    'Target Height',
-                    Text(
-                      p == null ? '—' : targetText(p),
-                      style: DashText.value(context),
-                    ),
-                  ),
-                  divider(),
-                  stat(
-                    'Blocks Behind',
-                    Text(
-                      p == null ? '—' : behindText(p),
-                      style: DashText.value(
-                        context,
-                        color: (p?.behind ?? 0) > 0 ? t.warningText : null,
-                      ),
-                    ),
-                  ),
-                  divider(),
-                  stat(
-                    'Active Peers',
-                    Text.rich(
-                      TextSpan(
-                        text: counts == null ? '—' : '${counts.total}',
-                        style: DashText.value(context),
-                        children: [
-                          if (counts != null)
-                            TextSpan(
-                              text: '  (${counts.v2} v2 / ${counts.v1} v1)',
-                              style: DashText.body(context),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
+          figures([
+            stat(
+              p?.leadingStat.label ?? 'Current Height',
+              Text(
+                p == null ? '—' : formatInt(p.leadingStat.value),
+                style: DashText.value(context),
               ),
             ),
-          ),
+            stat(
+              'Target Height',
+              Text(
+                p == null ? '—' : targetText(p),
+                style: DashText.value(context),
+              ),
+            ),
+            stat(
+              'Blocks Behind',
+              Text(
+                p == null ? '—' : behindText(p),
+                style: DashText.value(
+                  context,
+                  color: (p?.behind ?? 0) > 0 ? t.warningText : null,
+                ),
+              ),
+            ),
+            stat(
+              'Active Peers',
+              Text.rich(
+                TextSpan(
+                  text: counts == null ? '—' : '${counts.total}',
+                  style: DashText.value(context),
+                  children: [
+                    if (counts != null)
+                      TextSpan(
+                        text: '  (${counts.v2} v2 / ${counts.v1} v1)',
+                        style: DashText.body(context),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ]),
         ],
       ),
     );

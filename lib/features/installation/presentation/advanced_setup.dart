@@ -338,6 +338,7 @@ class _RunningNodeChoiceState extends ConsumerState<_RunningNodeChoice> {
           children: [
             Expanded(
               child: DropdownButtonFormField<BitcoinNetwork>(
+                isExpanded: true,
                 initialValue: _network,
                 decoration: const InputDecoration(labelText: 'Network'),
                 items: [

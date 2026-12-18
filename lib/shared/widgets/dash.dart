@@ -545,27 +545,38 @@ class DashDetailRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final valueText = SelectableText(
+      value,
+      style: mono
+          ? monoStyle(
+              context,
+              size: 12.5,
+            ).copyWith(color: context.dash.textPrimary)
+          : DashText.body(context, color: context.dash.textPrimary),
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 200,
-            child: Text(label, style: DashText.body(context)),
-          ),
-          Expanded(
-            child: SelectableText(
-              value,
-              style: mono
-                  ? monoStyle(
-                      context,
-                      size: 12.5,
-                    ).copyWith(color: context.dash.textPrimary)
-                  : DashText.body(context, color: context.dash.textPrimary),
-            ),
-          ),
-        ],
+      // Label above value on a phone, as in KeyValueRow.
+      child: LayoutBuilder(
+        builder: (context, box) => box.maxWidth < 420
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: DashText.body(context)),
+                  const SizedBox(height: 2),
+                  valueText,
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 200,
+                    child: Text(label, style: DashText.body(context)),
+                  ),
+                  Expanded(child: valueText),
+                ],
+              ),
       ),
     );
   }
@@ -627,22 +638,32 @@ class DashServiceRow extends StatelessWidget {
           border: Border.all(color: t.border),
           borderRadius: BorderRadius.circular(18),
         ),
+        // Both sides may shrink (a long status on a phone): the name ends in
+        // an ellipsis, the tag keeps its place at the right edge.
         child: Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            StatusDot(tone: off ? DashTone.disabled : tone),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                name,
-                overflow: TextOverflow.ellipsis,
-                style: DashText.body(
-                  context,
-                  color: off ? t.textMuted : t.textSecondary,
-                  weight: FontWeight.w500,
-                ),
+            Flexible(
+              child: Row(
+                children: [
+                  StatusDot(tone: off ? DashTone.disabled : tone),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      name,
+                      overflow: TextOverflow.ellipsis,
+                      style: DashText.body(
+                        context,
+                        color: off ? t.textMuted : t.textSecondary,
+                        weight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-            DashTag(status, tone: tone),
+            const SizedBox(width: 8),
+            Flexible(child: DashTag(status, tone: tone)),
           ],
         ),
       ),

@@ -1159,6 +1159,38 @@ void main() {
     expect(find.text('Stop'), findsOneWidget);
   });
 
+  testWidgets('stopping a node that still answers RPC says Stopping '
+      'everywhere, with a progress bar', (tester) async {
+    // florestad keeps answering RPC while it shuts down. Before, the banner
+    // kept saying "Your node is synchronizing" and the sidebar "Online".
+    final h = _Harness()
+      ..manager.adoptable = ProcessAdopted(321, DateTime(2026))
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester);
+    expect(find.text('Online'), findsOneWidget);
+    // The sync card has its own bar; count what the stop adds.
+    final bars = tester.widgetList(find.byType(LinearProgressIndicator)).length;
+
+    h.manager.emit(const ProcessStopping(321));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Your node is stopping'), findsOneWidget);
+    expect(find.text('Stopping'), findsWidgets); // header tag, sidebar, banner
+    expect(find.text('Online'), findsNothing);
+    expect(find.text('Your node is synchronizing'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(bars + 1));
+    // Nothing to press while it shuts down.
+    expect(find.text('Stop'), findsNothing);
+    expect(find.text('Restart'), findsNothing);
+
+    h.manager.emit(const ProcessStopped(0));
+    await tester.pumpAndSettle();
+    // (The fake RPC still answers, so the page falls back to the sync
+    // wording; what matters is that the stopping state is gone.)
+    expect(find.text('Your node is stopping'), findsNothing);
+  });
+
   testWidgets('sync panel separates the snapshot from own verification', (
     tester,
   ) async {
@@ -1836,6 +1868,57 @@ void main() {
     expect(find.textContaining('Keep the ":t" at the end'), findsOneWidget);
     expect(find.textContaining('URL 127.0.0.1, port 50001'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a phone gets a bottom bar and a More menu, not the sidebar', (
+    tester,
+  ) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester, size: const Size(390, 844));
+    expect(tester.takeException(), isNull);
+    // No sidebar, no desktop header actions.
+    expect(find.byTooltip('Collapse sidebar'), findsNothing);
+    expect(find.text('Copy Endpoint'), findsNothing);
+    // Four sections in the bar, the rest under More.
+    for (final item in ['Overview', 'Sync', 'Peers', 'Wallet', 'More']) {
+      expect(find.text(item).hitTestable(), findsWidgets, reason: item);
+    }
+    expect(find.text('RPC Console'), findsNothing);
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    for (final item in [
+      'RPC Console',
+      'Electrum',
+      'Logs',
+      'Settings',
+      'Help',
+      'Copy Endpoint',
+    ]) {
+      expect(find.text(item).hitTestable(), findsWidgets, reason: item);
+    }
+    // "Logs" is also a button on the Overview page; the menu's is the last.
+    await tester.tap(find.text('Logs').last);
+    await tester.pumpAndSettle();
+    expect(find.text('System Logs'), findsOneWidget);
+    // The sheet closed on the way.
+    expect(find.text('RPC Console'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Every screen fits a phone without overflowing.
+    for (final item in ['Overview', 'Sync', 'Peers', 'Wallet']) {
+      await tester.tap(find.text(item).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: item);
+    }
+    for (final item in ['RPC Console', 'Electrum', 'Settings', 'Help']) {
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: item);
+    }
   });
 
   testWidgets('Add Peer refuses host names and sends addnode for an IP', (

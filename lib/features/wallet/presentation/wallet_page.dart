@@ -837,7 +837,7 @@ class _SourcesPanel extends ConsumerWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               SizedBox(width: 12),
-              Text('Checking which wallets the node watches…'),
+              Expanded(child: Text('Checking which wallets the node watches…')),
             ],
           ),
         ),

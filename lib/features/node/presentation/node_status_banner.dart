@@ -91,7 +91,9 @@ String bannerMessage({
       port: rpcPort,
     ),
     'Starting' => 'Floresta is starting. This takes a few seconds.',
-    'Stopping' => 'Floresta is shutting down cleanly.',
+    'Stopping' =>
+      'Floresta is shutting down cleanly and saving its state. Wallets '
+          'connected to it will disconnect.',
     'Error' =>
       'Floresta stopped unexpectedly${caption == null ? '' : ' ($caption)'}. '
           'Check the logs, then start it again.',
@@ -139,10 +141,15 @@ class NodeStatusBanner extends ConsumerWidget {
     final controller = ref.read(nodeControllerProvider.notifier);
     final existing = settings.useExistingNode;
 
-    Future<void> run(Future<dynamic> Function() action) async {
+    Future<void> run(
+      Future<dynamic> Function() action, {
+      String? success,
+    }) async {
       final result = await action();
       if (!context.mounted) return;
-      result.fold((Failure f) => showFailure(context, f), (_) {});
+      result.fold((Failure f) => showFailure(context, f), (_) {
+        if (success != null) showMessage(context, success);
+      });
     }
 
     final message = bannerMessage(
@@ -248,6 +255,23 @@ class NodeStatusBanner extends ConsumerWidget {
                             style: DashText.body(context),
                           ),
                         ),
+                      // A stop can take seconds and nothing else moves: an
+                      // indeterminate bar says the app is working on it.
+                      if (short.label == 'Stopping')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Semantics(
+                            label: bannerHeadline(short.label),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: LinearProgressIndicator(
+                                minHeight: 4,
+                                color: colors.fg,
+                                backgroundColor: t.track,
+                              ),
+                            ),
+                          ),
+                        ),
                       const SizedBox(height: 4),
                       // Who runs the process: ours, adopted, or external.
                       Wrap(
@@ -315,7 +339,9 @@ class NodeStatusBanner extends ConsumerWidget {
                       message: stopMessage(status),
                       confirmLabel: 'Stop',
                     );
-                    if (ok) await run(controller.stop);
+                    if (ok) {
+                      await run(controller.stop, success: 'Node stopped.');
+                    }
                   },
                 ),
             ],
