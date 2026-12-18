@@ -121,6 +121,24 @@ void main() {
     });
   });
 
+  group('splitPeerAddress', () {
+    test('host and port of every accepted shape', () {
+      expect(splitPeerAddress('91.98.226.36:8335', 8333), (
+        host: '91.98.226.36',
+        port: 8335,
+      ));
+      expect(splitPeerAddress('1.2.3.4', 8333), (host: '1.2.3.4', port: 8333));
+      expect(splitPeerAddress('[2001:db8::1]:8335', 8333), (
+        host: '2001:db8::1',
+        port: 8335,
+      ));
+      expect(splitPeerAddress('2001:db8::1', 38333), (
+        host: '2001:db8::1',
+        port: 38333,
+      ));
+    });
+  });
+
   group('validatePeerAddress (v0.9.1 addnode)', () {
     for (final ok in [
       '1.2.3.4:8333',

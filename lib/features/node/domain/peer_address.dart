@@ -51,3 +51,22 @@ Either<String, String> validatePeerAddress(String input) {
     '1.2.3.4:8333. Host names are not supported.',
   );
 }
+
+/// Host and port of an address [validatePeerAddress] accepted. A bare IP
+/// gets [defaultPort], as `addnode` gives it the network's P2P port.
+({String host, int port}) splitPeerAddress(String address, int defaultPort) {
+  final bracket = RegExp(r'^\[(.+)\]:(\d+)$').firstMatch(address);
+  if (bracket != null) {
+    return (host: bracket.group(1)!, port: int.parse(bracket.group(2)!));
+  }
+  final colons = ':'.allMatches(address).length;
+  if (colons == 1) {
+    final i = address.indexOf(':');
+    return (
+      host: address.substring(0, i),
+      port: int.parse(address.substring(i + 1)),
+    );
+  }
+  // A bare IPv4 address, or a bare IPv6 one (several colons, no port).
+  return (host: address, port: defaultPort);
+}

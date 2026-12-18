@@ -5,6 +5,7 @@ import 'package:riverpod/riverpod.dart';
 
 import '../../settings/domain/bitcoin_network.dart';
 import '../../settings/presentation/settings_controller.dart';
+import '../data/p2p_version_probe.dart';
 import '../data/utreexo_peer_finder.dart';
 import '../domain/node_process_state.dart';
 import '../domain/node_status.dart';
@@ -67,8 +68,17 @@ class UtreexoPeerSearch extends Equatable {
   ];
 }
 
+/// The P2P handshake that tells what a node serves. The web build runs it
+/// on the app's server.
+final peerProbeProvider = Provider<ProbeAddress>(
+  (ref) => P2pVersionProbe().probe,
+);
+
 final utreexoPeerFinderProvider = Provider<UtreexoPeerFinder>(
-  (ref) => UtreexoPeerFinder(rpc: ref.watch(nodeRpcRepositoryProvider)),
+  (ref) => UtreexoPeerFinder(
+    rpc: ref.watch(nodeRpcRepositoryProvider),
+    probe: ref.watch(peerProbeProvider),
+  ),
 );
 
 class UtreexoPeerController extends Notifier<UtreexoPeerSearch> {

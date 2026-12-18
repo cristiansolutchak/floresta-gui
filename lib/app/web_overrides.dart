@@ -50,6 +50,7 @@ Future<List<Override>> webOverrides(AppServerClient server) async {
     ),
     preflightProbeProvider.overrideWithValue(RemotePreflightProbe(server)),
     swiftSyncHintsProvider.overrideWithValue(RemoteSwiftSyncHints(server)),
+    peerProbeProvider.overrideWithValue(remotePeerProbe(server)),
     utreexoPeerFinderProvider.overrideWith(
       (ref) => UtreexoPeerFinder(
         rpc: ref.watch(nodeRpcRepositoryProvider),
