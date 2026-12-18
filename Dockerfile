@@ -38,11 +38,13 @@ RUN flutter build web --release --no-web-resources-cdn \
 # ---------------------------------------------------------------- florestad
 FROM --platform=$BUILDPLATFORM ${DEBIAN_IMAGE} AS florestad
 ARG TARGETARCH
-# floresta-gui-release, "Publish florestad master 3a47993 with Swift Sync".
-ARG RELEASE_COMMIT=e87ff73abd0c18f8f5998690dac350a5fa9726bb
-ARG FLORESTAD=florestad-v0.9.0-master-3a479935
-ARG FLORESTAD_SHA256_AMD64=79e871f04d726bf4fe4511cd9c36febbe09b8ae25959620bfe98774308bf1101
-ARG FLORESTAD_SHA256_ARM64=d6bfb6b7387996fa4be37ac58aed302cacc0151ee15b595a3c09c72a52070336
+# floresta-gui-release, "Publish florestad v0.10.0 for macOS, Linux and
+# Windows in a new channel": the rpc-cookie channel (ADR-0014), whose
+# florestad needs the RPC cookie the server sends.
+ARG RELEASE_COMMIT=aa55ebf656ead8e4392f30eb3c83b64ff915fdd2
+ARG FLORESTAD=florestad-v0.10.0
+ARG FLORESTAD_SHA256_AMD64=27dd7092a5ec67875f75c47caa4786499bbb560ed0e469f6a097200f769f9092
+ARG FLORESTAD_SHA256_ARM64=2a5ca42f0f364f1d8d8fcb550295f45a48937cc15b1872dfa04bb207335f3cff
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl \
  && rm -rf /var/lib/apt/lists/*
@@ -51,7 +53,7 @@ RUN case "$TARGETARCH" in \
       arm64) arch=arm64; sum="$FLORESTAD_SHA256_ARM64" ;; \
       *) echo "unsupported architecture: $TARGETARCH" >&2; exit 1 ;; \
     esac \
- && base="https://raw.githubusercontent.com/cristiansolutchak/floresta-gui-release/$RELEASE_COMMIT/florestad" \
+ && base="https://raw.githubusercontent.com/cristiansolutchak/floresta-gui-release/$RELEASE_COMMIT/florestad/rpc-cookie" \
  && curl -fsSL --proto '=https' --tlsv1.2 -o /florestad "$base/$FLORESTAD-linux-$arch" \
  && echo "$sum  /florestad" | sha256sum -c - \
  && chmod 0755 /florestad
