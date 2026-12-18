@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.0.1-rc.1 (unreleased)
 
 ### Renamed to floresta-gui
 
