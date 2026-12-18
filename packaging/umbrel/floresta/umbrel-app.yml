@@ -4,7 +4,7 @@ name: Floresta
 tagline: A lightweight Bitcoin node with Utreexo
 icon: https://raw.githubusercontent.com/cristiansolutchak/floresta-gui/main/assets/app-icon/app-icon-256.png
 category: bitcoin
-version: "0.0.1-beta"
+version: "0.0.1-rc.1"
 port: 3310
 description: >-
   Run Floresta, a Bitcoin full node that validates every block but keeps a
@@ -17,8 +17,8 @@ description: >-
   browser.
 
 
-  This is a beta. Floresta itself is experimental software: try it on Signet
-  first.
+  This is a release candidate. Floresta itself is experimental software: try
+  it on Signet first.
 developer: Floresta contributors
 website: https://github.com/cristiansolutchak/floresta-gui
 submitter: Floresta contributors
@@ -27,8 +27,9 @@ repo: https://github.com/cristiansolutchak/floresta-gui
 support: https://github.com/cristiansolutchak/floresta-gui/issues
 gallery: []
 releaseNotes: >-
-  First beta for home servers: the Floresta app in the browser, with
-  florestad from Floresta master (Swift Sync included).
+  Release candidate for 0.0.1: florestad v0.10.0 (Swift Sync and the RPC
+  cookie login), a phone layout, clearer sync and stop status, and help
+  finding the Utreexo archive peers a node needs after days offline.
 dependencies: []
 path: ""
 defaultUsername: ""
