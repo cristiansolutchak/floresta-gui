@@ -404,11 +404,14 @@ class _RunningNodeChoiceState extends ConsumerState<_RunningNodeChoice> {
           tone: Tone.warning,
           title: 'Keep the RPC on this computer',
           message:
-              'florestad\'s RPC has no password. In Docker, start florestad '
-              'with --rpc-address 0.0.0.0:8332 --electrum-address '
+              'Whoever reaches florestad\'s RPC can control the node, and '
+              'before v0.10 it had no login at all. In Docker, start '
+              'florestad with --rpc-address 0.0.0.0:8332 --electrum-address '
               '0.0.0.0:50001 (it listens on 127.0.0.1 inside the container '
               'otherwise) and publish the ports as -p 127.0.0.1:8332:8332 '
-              '-p 127.0.0.1:50001:50001, never on all interfaces.',
+              '-p 127.0.0.1:50001:50001, never on all interfaces. From v0.10 '
+              'the app logs in with the .cookie file in the node\'s data '
+              'folder, so that folder must be readable from this computer.',
         ),
       ],
     );
@@ -582,7 +585,7 @@ Future<void> showOtherWays(BuildContext context) => showDialog<void>(
               body:
                   'In Advanced setup, enter its RPC port. The app checks that '
                   'Floresta answers there before using it. Keep the port on '
-                  '127.0.0.1: the RPC has no password.',
+                  '127.0.0.1: whoever reaches the RPC can control the node.',
             ),
             const _WayRow(
               icon: Icons.build_outlined,

@@ -1,7 +1,8 @@
 /// Whether the node answering on this app's RPC port is this user's node.
 ///
 /// The RPC port listens on `127.0.0.1`, which every account on the computer
-/// shares, and florestad's RPC has no authentication. So a node that another
+/// shares, and florestad v0.9.x's RPC has no authentication (v0.10.0 needs the
+/// cookie in its data folder). So a v0.9.x node that another
 /// account left running answers here too, and the app used to take it for
 /// its own: it showed that account's watch-only descriptors and could stop
 /// its node.

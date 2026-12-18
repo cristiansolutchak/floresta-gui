@@ -663,7 +663,8 @@ class _ServicesStep extends StatelessWidget {
           trailingNote: '127.0.0.1:${draft.effectiveRpcPort}',
           subtitle:
               'How this app reads the node\'s state and starts or stops '
-              'it. It has no password, so it only listens on this computer.',
+              'it. It only listens on this computer, and the app logs in '
+              'with the cookie file Floresta writes to its data folder.',
           selected: true,
           control: OptionControl.toggle,
         ),
@@ -689,8 +690,8 @@ class _ServicesStep extends StatelessWidget {
               ),
               _NotOffered(
                 'Remote access to the node',
-                'The node API has no password, so it is never offered beyond '
-                    'this computer.',
+                'The node API can stop the node and read your watch-only '
+                    'wallets, so it is never offered beyond this computer.',
               ),
               _NotOffered(
                 'ZeroMQ notifications and Prometheus metrics',
