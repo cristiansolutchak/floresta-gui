@@ -1,8 +1,26 @@
 # floresta-gui
 
+<p align="center"><img src=".github/screenshots/cover.jpg" alt="Floresta: your own Bitcoin node, no terminal, on your desktop or your Umbrel. The app's Sync screen in the light theme and Overview in the dark theme." width="100%"></p>
+
 A desktop app for running and managing a [Floresta](https://github.com/getfloresta/Floresta) Bitcoin node without the terminal. It installs `florestad` from signed builds, guides setup, starts and stops the node, shows sync, peers and logs, and follows watch-only wallets.
 
 > **Status: release candidate (v0.0.1-rc.1).** Downloads are on the [Releases](https://github.com/cristiansolutchak/floresta-gui/releases) page; see [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
+
+## Screenshots
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/overview-dark.png"><img src=".github/screenshots/overview-light.png" alt="Overview of a synced mainnet node"></picture><br>**Overview:** node status, sync, backfill, peers and services. | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/sync-dark.png"><img src=".github/screenshots/sync-light.png" alt="Sync screen during Swift Sync"></picture><br>**Sync:** each step of the sync, here Swift Sync processing blocks in parallel. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/peers-dark.png"><img src=".github/screenshots/peers-light.png" alt="Peers screen"></picture><br>**Peers:** connected nodes, with Add Peer. | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/wallet-dark.png"><img src=".github/screenshots/wallet-light.png" alt="Watch-only wallet with a sample regtest wallet"></picture><br>**Wallet:** watch-only balances and addresses from public descriptors. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/logs-dark.png"><img src=".github/screenshots/logs-light.png" alt="Logs screen with the node output"></picture><br>**Logs:** the node's output, filtered by Sync, Network, Wallet, RPC and Electrum. | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/welcome-dark.png"><img src=".github/screenshots/welcome-light.png" alt="Welcome screen of the setup wizard"></picture><br>**Setup:** a wizard installs Floresta and sets up the node. |
+
+**Light and dark themes:** the app follows your system's appearance.
+
+| Light | Dark |
+|---|---|`
+| <img src=".github/screenshots/overview-light.png" alt="Overview in the light theme"> | <img src=".github/screenshots/overview-dark.png" alt="Overview in the dark theme"> |
+
+The screens are rendered from the app with sample data ([`test/readme_screenshots_test.dart`](test/readme_screenshots_test.dart)). The first table matches GitHub's light or dark theme to yours.
 
 ## Features
 
