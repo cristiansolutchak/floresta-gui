@@ -215,6 +215,12 @@ void main() {
     installer.emit(const InstallDownloading(0.1));
     await tester.pump();
     await tester.tap(find.text('Cancel'));
+    await tester.pump();
+    expect(installer.cancels, 1);
+    // Pressing it shows at once; a second press is not sent again.
+    expect(find.text('Cancelling…'), findsOneWidget);
+    await tester.tap(find.text('Cancelling…'));
+    await tester.pump();
     expect(installer.cancels, 1);
     await installer.finish(
       const InstallFailed(

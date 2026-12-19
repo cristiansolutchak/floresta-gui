@@ -23,6 +23,19 @@ static void first_frame_cb(MyApplication* self, FlView *view)
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
+
+  // A second launch only activates this instance (see my_application_new):
+  // bring the open window forward. A window that has not drawn its first
+  // frame yet shows itself when it does.
+  GList* windows = gtk_application_get_windows(GTK_APPLICATION(application));
+  if (windows != nullptr) {
+    GtkWindow* open = GTK_WINDOW(windows->data);
+    if (gtk_widget_get_visible(GTK_WIDGET(open))) {
+      gtk_window_present(open);
+    }
+    return;
+  }
+
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
@@ -153,8 +166,11 @@ MyApplication* my_application_new() {
   // the application to be recognized beyond its binary name.
   g_set_prgname(APPLICATION_ID);
 
+  // Unique (no G_APPLICATION_NON_UNIQUE): one app per session bus. A second
+  // launch would otherwise open a second window that reconnects to the same
+  // florestad, so two windows would control one node. Instead it activates
+  // the running instance over D-Bus and exits.
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID,
-                                     "flags", G_APPLICATION_NON_UNIQUE,
                                      nullptr));
 }

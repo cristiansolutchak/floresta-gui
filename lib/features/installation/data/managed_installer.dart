@@ -6,6 +6,7 @@ import 'package:fpdart/fpdart.dart';
 import '../../../core/app_version.dart';
 import '../../../core/errors/failure.dart';
 import '../../../core/platform/app_paths.dart';
+import '../../../core/platform/busy_file_retry.dart';
 import '../../../core/platform/host_platform.dart';
 import '../domain/app_update.dart';
 import '../domain/floresta_version.dart';
@@ -120,8 +121,34 @@ class ManagedInstaller implements Installer {
   Stream<InstallProgress> install(HostPlatform platform) {
     final out = StreamController<InstallProgress>();
     final cancel = _cancel = CancelToken();
+    var stage = InstallStage.resolve;
+    void emit(InstallProgress p) {
+      stage = InstallStage.of(p) ?? stage;
+      out.add(p);
+    }
+
     Future<void> run() async {
-      final result = await _run(platform, out.add, cancel);
+      Either<Failure, String> result;
+      try {
+        result = await _run(platform, emit, cancel);
+      } on Object catch (e) {
+        // Anything unexpected (a file Windows would not let go of, a full
+        // disk) ends the install with its reason. It used to escape, leaving
+        // the stream open and the screen on its last step for good.
+        result = Left(
+          InstallationFailure(
+            stage: stage.name,
+            message: cancel.isCancelled
+                ? 'Cancelled.'
+                : 'Floresta could not be installed: ${_describe(e)}.',
+            recovery: cancel.isCancelled
+                ? null
+                : 'Try again. If it fails again, stop any florestad started '
+                      'from this app\'s folder, and check that your antivirus '
+                      'is not blocking the file.',
+          ),
+        );
+      }
       out.add(
         result.match(
           (f) => InstallFailed(
@@ -186,11 +213,17 @@ class ManagedInstaller implements Installer {
     final stagedDir = Directory(
       '${paths.staging.path}${Platform.pathSeparator}$version',
     );
-    if (await stagedDir.exists()) await stagedDir.delete(recursive: true);
+    if (await stagedDir.exists()) {
+      await _whileBusy(() => stagedDir.delete(recursive: true), cancel);
+    }
     await stagedDir.create(recursive: true);
-    final staged = await part.rename(
-      '${stagedDir.path}${Platform.pathSeparator}${platform.florestadFileName}',
+    final staged = await _whileBusy(
+      () => part.rename(
+        '${stagedDir.path}${Platform.pathSeparator}${platform.florestadFileName}',
+      ),
+      cancel,
     );
+    if (cancel.isCancelled) return _cancelled('verify');
     if (!await _makeExecutable(staged.path)) {
       return const Left(
         InstallationFailure(
@@ -225,17 +258,39 @@ class ManagedInstaller implements Installer {
       );
     }
 
+    if (cancel.isCancelled) return _cancelled('verify');
+
     emit(const InstallInstalling());
     // One folder per build, not per version: master builds share a version
     // (0.9.0) across commits, and an update must never replace the folder
     // of the binary that may still be running, nor the rollback copy.
     final folder = '$version-${artifact.sha256.substring(0, 12)}';
     final target = paths.versionDir(folder);
-    if (await target.exists()) await target.delete(recursive: true);
-    await target.parent.create(recursive: true);
-    await stagedDir.rename(target.path); // same volume: atomic
     final installedPath =
         '${target.path}${Platform.pathSeparator}${platform.florestadFileName}';
+    final reuse = await store.isIntact(
+      ManagedInstall(
+        version: version,
+        path: installedPath,
+        sha256: artifact.sha256,
+        upstreamRef: release.upstreamRef,
+      ),
+    );
+    if (reuse) {
+      // This exact build is already in its folder, left by an earlier
+      // install whose record is gone (a reset or deleted app data). It may
+      // be running, and Windows cannot replace a running program, so keep
+      // it: its SHA-256 matches the signed manifest, as the copy just
+      // verified does.
+      await _tryDelete(stagedDir);
+    } else {
+      if (await target.exists()) {
+        await _whileBusy(() => target.delete(recursive: true), cancel);
+      }
+      await target.parent.create(recursive: true);
+      // Same volume: atomic.
+      await _whileBusy(() => stagedDir.rename(target.path), cancel);
+    }
     final keepPrevious = current != null && current.sha256 != artifact.sha256
         ? current
         : current?.previous;
@@ -370,11 +425,13 @@ class ManagedInstaller implements Installer {
     final staging = paths.staging;
     if (await staging.exists()) {
       await for (final e in staging.list()) {
-        if (e is Directory) await e.delete(recursive: true);
+        // Best effort: a folder Windows will not let go of yet is removed
+        // before it is reused, or on a later start.
+        if (e is Directory) await _tryDelete(e);
       }
     }
     final tmp = File('${paths.currentPointer.path}.tmp');
-    if (await tmp.exists()) await tmp.delete();
+    if (await tmp.exists()) await _tryDelete(tmp);
   }
 
   /// The `versions/<folder>` an installed binary lives in. Installs made
@@ -386,9 +443,33 @@ class ManagedInstaller implements Installer {
     if (!await paths.versions.exists()) return;
     await for (final e in paths.versions.list()) {
       final name = e.uri.pathSegments.where((s) => s.isNotEmpty).last;
-      if (e is Directory && !keep.contains(name)) {
-        await e.delete(recursive: true);
-      }
+      // An old version may still be running (Windows cannot delete a
+      // running program): it is pruned on a later install instead.
+      if (e is Directory && !keep.contains(name)) await _tryDelete(e);
     }
   }
+
+  Future<void> _tryDelete(FileSystemEntity e) async {
+    try {
+      await e.delete(recursive: true);
+    } on FileSystemException {
+      // Left for the next attempt.
+    }
+  }
+
+  /// Retries [operation] while Windows reports the file busy, until the
+  /// install is cancelled.
+  Future<T> _whileBusy<T>(Future<T> Function() operation, CancelToken cancel) =>
+      retryWhileBusy(operation, cancelled: () => cancel.isCancelled);
+
+  static String _describe(Object e) => switch (e) {
+    FileSystemException(:final message, :final path, :final osError) => [
+      osError?.message.trim() ?? message,
+      ?path,
+    ].where((s) => s.isNotEmpty).join(': '),
+    _ => '$e',
+  };
+
+  static Left<Failure, String> _cancelled(String stage) =>
+      Left(InstallationFailure(stage: stage, message: 'Cancelled.'));
 }
