@@ -4,7 +4,7 @@
 
 A desktop app for running and managing a [Floresta](https://github.com/getfloresta/Floresta) Bitcoin node without the terminal. It installs `florestad` from signed builds, guides setup, starts and stops the node, shows sync, peers and logs, and follows watch-only wallets.
 
-> **Status: release candidate (v0.0.1-rc.1).** Downloads are on the [Releases](https://github.com/cristiansolutchak/floresta-gui/releases) page, and [INSTALL.md](INSTALL.md) shows how to install them on macOS, Linux, Windows and Umbrel; see [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
+> **Status: release candidate (v0.0.1-rc.2).** Downloads are on the [Releases](https://github.com/cristiansolutchak/floresta-gui/releases) page, and [INSTALL.md](INSTALL.md) shows how to install them on macOS, Linux, Windows and Umbrel; see [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
 
 ## Screenshots
 
