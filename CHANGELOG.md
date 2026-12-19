@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Windows and Linux:** opening the app while it is already open (a pinned taskbar icon, a shortcut, or the program again) now brings the open window forward. It used to open a second window, and both windows controlled the same node. A minimized window is restored. macOS already worked this way.
+
 ## v0.0.1-rc.1 (2026-12-19), release candidate
 
 Release candidate for 0.0.1. It installs Floresta v0.10.0, adds a Windows package and a home-server image for Docker and Umbrel, and helps a node that fell far behind catch up.
