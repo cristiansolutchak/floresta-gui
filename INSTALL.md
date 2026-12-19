@@ -2,7 +2,7 @@
 
 Floresta runs on macOS, Linux and Windows as a desktop app, and on an Umbrel home server as a web app. This guide covers downloading, checking and installing it on each, the first start, updates and removal.
 
-The current version is a **release candidate** (v0.0.1-rc.1). See [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
+The current version is a **release candidate** (v0.0.1-rc.2). See [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
 
 ## 1. Download
 

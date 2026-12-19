@@ -1,12 +1,49 @@
 # Changelog
 
-## Unreleased
+## v0.0.1-rc.2 (2026-12-19), release candidate
+
+Second release candidate for 0.0.1. It fixes the two problems rc.1 showed on a Windows PC, and the sync screens now say that closing the window stops the node. It still installs Floresta v0.10.0, and the Docker and Umbrel image stays `0.0.1-rc.1`, because nothing in it changed.
+
+### Changes
 
 - **Windows and Linux:** opening the app while it is already open (a pinned taskbar icon, a shortcut, or the program again) now brings the open window forward. It used to open a second window, and both windows controlled the same node. A minimized window is restored. macOS already worked this way.
 - **Installing Floresta:** when a file step failed, the install stayed on its last step for good, on Windows even after reopening the app. Now it stops with the reason and offers Try again. On Windows it waits up to 20 seconds for a file that an antivirus or a running program has open. It also keeps a copy of the same build already in place (for example one still running after a reset) instead of replacing it. An old version that is still in use no longer makes the install fail.
 - **Cancel** now works in every install step, and shows "Cancelling…" as soon as you press it. A cancelled check offers Try again instead of Resume download.
 - **Syncing:** the banner above the sync progress no longer says you can leave the node running in the background. On macOS, Windows and Linux closing the window quits the app and stops the node, so the banner now says to keep the window open: sync resumes where it stopped the next time the node starts, but Swift Sync starts again from block 0. Syncing with the window closed is planned for a later release.
 - **Tried on a Windows PC:** rc.1 had only run on a Windows Server CI runner. These fixes were checked on a Windows PC: Floresta installs `florestad` there, and opening the app again brings its window forward.
+
+### Downloads
+
+| File | For |
+|---|---|
+| `Floresta-0.0.1-rc.2-macos-universal-unsigned.dmg` | macOS 11+, Apple Silicon and Intel |
+| `Floresta-0.0.1-rc.2-macos-universal-unsigned.zip` | The same app, as used by in-app updates |
+| `floresta-gui_0.0.1-rc.2_arm64.deb`, `floresta-gui_0.0.1-rc.2_amd64.deb` | Debian, Ubuntu and derivatives |
+| `floresta-gui-0.0.1-rc.2-linux-arm64.tar.gz`, `floresta-gui-0.0.1-rc.2-linux-x64.tar.gz` | Other Linux; unpack into a folder you own (it then updates itself) |
+| `floresta-gui-0.0.1-rc.2-windows-x64.zip` | Windows 10+ x64; unpack and run `floresta_gui.exe` |
+| `SHA256SUMS` | Checksums of every file above |
+
+Coming from rc.1: install this version over it as [INSTALL.md](INSTALL.md) shows (on Windows, replace the folder). Settings, wallets and chain data are kept. The Docker image is still `ghcr.io/cristiansolutchak/floresta-gui:0.0.1-rc.1`.
+
+### Platforms
+
+| Platform | Status |
+|---|---|
+| macOS 11+ (universal app) | Run on Apple Silicon during development; Intel builds only under Rosetta. |
+| Linux arm64 and x64 (glibc 2.34+) | Built and packaged in clean Debian 12 containers, where opening the app a second time keeps one window. Other distributions and desktops are untested. |
+| Windows 10+ x64 | Built, packaged and opened on a Windows Server 2022 CI runner, where the integration tests install and run `florestad` v0.10.0. Tried on a Windows PC with these fixes. No in-app updates. |
+| Docker (linux/amd64, linux/arm64) | Unchanged from rc.1. Installed from the community app store in umbrelOS 2.0.1 running in Docker; not yet tried on an Umbrel device. |
+
+### Known issues
+
+- Closing the window or quitting stops the node, so a sync goes on only while the app is open. Syncing with the window closed is planned for a later release.
+- The macOS app is not signed with an Apple Developer ID or notarized, so its first launch needs System Settings → Privacy & Security → **Open Anyway**. The Windows app is not code-signed either.
+- Floresta does not report the progress of backfill or of a wallet rescan.
+- Swift Sync starts again from the first block if the node stops before it finishes, and its progress is known only for a node this app started.
+- Add Peer takes IP addresses only, although `florestad` v0.10.0 also accepts host names.
+- After downloading headers, Floresta can stall while it checks that its peers agree. The app notices, disconnects peers on another chain and, if needed, restarts the node.
+- v0.0.1-beta cannot update itself to this version: install it from the Releases page.
+- The `florestad` manifest expires on 2027-06-16 and must be re-signed before then.
 
 ## v0.0.1-rc.1 (2026-12-19), release candidate
 
