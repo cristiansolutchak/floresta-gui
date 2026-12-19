@@ -8,7 +8,7 @@ services:
       APP_PORT: 8080
 
   web:
-    image: ghcr.io/cristiansolutchak/floresta-gui:0.0.1-rc.1@sha256:62391168740d77d9d71f7f33c377fe7bd046a55679c297217a288d7916a29579
+    image: ghcr.io/cristiansolutchak/floresta-gui:0.0.1-rc.1@sha256:77e2ddcfedd1913b858db44f17b09398abfa6e8193cae2a903a012ad8198c635
     user: "1000:1000"
     restart: on-failure
     # The server asks florestad to stop and escalates after 30 s, 15 s and 5 s.
