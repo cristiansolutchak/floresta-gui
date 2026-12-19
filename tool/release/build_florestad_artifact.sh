@@ -158,18 +158,32 @@ mkdir "$work/src" && tar -xf "$work/source.tar" -C "$work/src"
 build_env=(MACOSX_DEPLOYMENT_TARGET="$MACOS_MIN")
 build_path="$PATH"
 if [[ "$os" == macos ]]; then
-  # Boost >= 1.90 breaks libbitcoinkernel-sys 0.2.0 (see tool/regtest/bootstrap.sh).
-  boost185="$(brew --prefix boost@1.85 2>/dev/null || true)"
-  [[ -d "$boost185/include/boost" ]] || die "Homebrew boost@1.85 is required"
-  shim="$work/brew-shim"; mkdir -p "$shim"
-  real_brew="$(command -v brew)"
-  cat > "$shim/brew" <<EOF
+  # Bitcoin Core's AddBoostIfNeeded.cmake asks `brew --prefix boost`.
+  # Boost >= 1.90 breaks libbitcoinkernel-sys 0.2.x (florestad v0.9.x), so
+  # those builds get Homebrew's boost@1.85 (disabled there since 2026-04-05:
+  # only a machine that still has it can build them). 0.4.0 (v0.10.0 and
+  # master since 3a47993) builds with the current boost (1.92 checked,
+  # 2026-12-19).
+  kernel="$(awk '/^name = "libbitcoinkernel-sys"$/ { getline; gsub(/[^0-9.]/, ""); print; exit }' "$work/src/Cargo.lock")"
+  if [[ "$kernel" == 0.2.* ]]; then
+    boost185="$(brew --prefix boost@1.85 2>/dev/null || true)"
+    [[ -d "$boost185/include/boost" ]] ||
+      die "libbitcoinkernel-sys $kernel needs Homebrew boost@1.85"
+    shim="$work/brew-shim"; mkdir -p "$shim"
+    real_brew="$(command -v brew)"
+    cat > "$shim/brew" <<EOF
 #!/bin/sh
 if [ "\$1" = "--prefix" ] && [ "\$2" = "boost" ]; then echo "$boost185"; exit 0; fi
 exec "$real_brew" "\$@"
 EOF
-  chmod +x "$shim/brew"
-  build_path="$shim:$PATH"
+    chmod +x "$shim/brew"
+    build_path="$shim:$PATH"
+    log "libbitcoinkernel-sys $kernel: Boost from $boost185"
+  else
+    [[ -d "$(brew --prefix boost 2>/dev/null)/include/boost" ]] ||
+      die "Homebrew boost is required (brew install boost)"
+    log "libbitcoinkernel-sys ${kernel:-not used}: Boost from $(brew --prefix boost)"
+  fi
   # libbitcoinkernel-sys runs cmake without the Rust target; without this the
   # kernel is built for the host architecture and linking fails.
   [[ "$arch" == x64 ]] && build_env+=(CMAKE_OSX_ARCHITECTURES=x86_64)
