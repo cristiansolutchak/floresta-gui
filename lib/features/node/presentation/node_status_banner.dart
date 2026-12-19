@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/dash_tokens.dart';
 import '../../../core/errors/failure.dart';
+import '../../../core/platform/capabilities.dart';
 import '../../../shared/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/dash.dart';
@@ -49,6 +50,25 @@ String stopMessage(NodeStatus status) {
           'the next start.';
 }
 
+/// The Syncing banner, which sits right above the sync progress bar on
+/// Overview and Sync: the place someone wonders whether they can close the
+/// app. Closing the last window quits the desktop app (macOS's
+/// `AppDelegate`; the only window on Windows and Linux), and quitting stops
+/// a node this app runs (`FlorestaApp._onExitRequested`), so a sync does not
+/// go on with the window closed. A node outside this app, and the server's
+/// node in the web build, keep running.
+String _syncingMessage(NodeStatus status, {required bool stopsNodeOnExit}) {
+  const catchingUp = 'Floresta is catching up to the network tip.';
+  if (!stopsNodeOnExit || !status.process.isActive) {
+    return '$catchingUp You can leave it running in the background.';
+  }
+  final after = status.swiftSync.phase == SwiftSyncPhase.running
+      ? 'and Swift Sync starts again from block 0'
+      : 'and sync resumes where it stopped when the node starts again';
+  return '$catchingUp Keep this window open: closing it or quitting stops '
+      'the node, $after.';
+}
+
 /// The Restart confirmation.
 String restartMessage(NodeStatus status) => [
   'Floresta will shut down cleanly and start again. Connected wallets will '
@@ -62,15 +82,14 @@ String bannerMessage({
   required NodeStatus status,
   required bool useExistingNode,
   required int rpcPort,
+  required bool stopsNodeOnExit,
 }) {
   final caption =
       StatusLabels.readiness(readiness, status).caption ??
       StatusLabels.process(status).caption;
   return switch (short.label) {
-    // Background running only makes sense while it is actually syncing.
-    'Syncing' =>
-      'Floresta is catching up to the network tip. You can leave it running '
-          'in the background.',
+    // Whether it may run unattended matters only while it is syncing.
+    'Syncing' => _syncingMessage(status, stopsNodeOnExit: stopsNodeOnExit),
     'Synced' =>
       caption ?? 'Your node follows the network tip; wallets can connect.',
     'Stalled' =>
@@ -158,6 +177,7 @@ class NodeStatusBanner extends ConsumerWidget {
       status: status,
       useExistingNode: existing,
       rpcPort: settings.effectiveRpcPort,
+      stopsNodeOnExit: ref.watch(platformCapabilitiesProvider).stopsNodeOnExit,
     );
 
     final primary = switch (place) {
