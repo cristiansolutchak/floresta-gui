@@ -71,8 +71,8 @@ The Docker image is `ghcr.io/cristiansolutchak/floresta-gui:0.0.1-rc.1`.
 |---|---|
 | macOS 11+ (universal app) | Run on Apple Silicon during development; Intel builds only under Rosetta. |
 | Linux arm64 and x64 (glibc 2.34+) | Built and packaged in clean Debian 12 containers. Other distributions are untested. |
-| Windows 10+ x64 | Built and packaged in CI; **not yet tested on Windows**. No in-app updates. |
-| Docker (linux/amd64, linux/arm64) | Image run with Docker on both; not yet tried on an Umbrel device. |
+| Windows 10+ x64 | Built, packaged and opened on a Windows Server 2022 CI runner, where the integration tests install and run `florestad` v0.10.0. Not yet tried on a Windows 10 or 11 PC. No in-app updates. |
+| Docker (linux/amd64, linux/arm64) | Image run with Docker on both, and the way umbrelOS runs apps; not yet tried on an Umbrel device. |
 
 ### Known issues
 
