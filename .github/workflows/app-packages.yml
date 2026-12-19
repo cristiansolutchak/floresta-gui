@@ -1,0 +1,66 @@
+# Builds the release packages of the app that need another machine than the
+# owner's Mac: Windows x64 (.zip) and Linux x64 (.deb and .tar.gz, built in
+# Debian 12 by tool/build_linux_in_container.sh). macOS and Linux arm64 are
+# built locally. Nothing is signed or published here: the packages are
+# uploaded as workflow artifacts.
+#
+# Run it from the Actions tab once this file is on the default branch, or by
+# pushing a branch named packages/<anything> (a workflow on another branch
+# cannot be dispatched by hand).
+name: app packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['packages/**']
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: 3.35.5
+
+jobs:
+  windows:
+    name: Windows x64
+    # windows-2022: Flutter 3.35.5 knows only Visual Studio 2022 (see ci.yml).
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Build
+        shell: pwsh
+        run: |
+          tool\windows\build_app.ps1 production
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Package
+        shell: pwsh
+        run: |
+          tool\windows\package_windows.ps1
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-windows-x64
+          path: dist/
+          if-no-files-found: error
+
+  linux-x64:
+    name: Linux x64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build and package in Debian 12
+        env:
+          FLORESTA_LINUX_ARCH: x64
+        run: tool/build_linux_in_container.sh production
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-linux-x64
+          path: dist/
+          if-no-files-found: error
