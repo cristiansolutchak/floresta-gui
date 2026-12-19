@@ -22,6 +22,11 @@ app="$root/build/macos/Build/Products/Release/Floresta.app"
 [[ -d "$app" ]] || die "no release build at $app (run tool/build_app.sh first)"
 
 version="$(awk '/^version:/ { split($2, v, "+"); print v[1] }' "$root/pubspec.yaml")"
+# The in-app updater refuses a bundle whose short version is not exactly
+# major.minor.patch (tool/build_app.sh passes it).
+short="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Contents/Info.plist")"
+[[ "$short" == "${version%%-*}" ]] ||
+  die "Info.plist says $short, the app updater needs ${version%%-*}: build with tool/build_app.sh"
 arch="$(lipo -archs "$app/Contents/MacOS/Floresta")"
 [[ "$arch" == *" "* ]] && arch=universal
 identity="${FLORESTA_CODESIGN_IDENTITY:-}"
