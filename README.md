@@ -17,7 +17,7 @@ A desktop app for running and managing a [Floresta](https://github.com/getflores
 **Light and dark themes:** the app follows your system's appearance.
 
 | Light | Dark |
-|---|---|`
+|---|---|
 | <img src=".github/screenshots/overview-light.png" alt="Overview in the light theme"> | <img src=".github/screenshots/overview-dark.png" alt="Overview in the dark theme"> |
 
 The screens are rendered from the app with sample data ([`test/readme_screenshots_test.dart`](test/readme_screenshots_test.dart)). The first table matches GitHub's light or dark theme to yours.
