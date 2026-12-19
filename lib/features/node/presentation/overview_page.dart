@@ -274,7 +274,7 @@ class BackfillCard extends ConsumerWidget {
             'Running',
             'Validating historical blocks (0 to ${formatInt(snapshot)}) in '
                 'the background to improve security over time. Floresta '
-                '0.9.1 does not report how far it has got.',
+                'does not report how far it has got.',
           );
     final tag = !applies
         ? const DashTag('Mode: not needed', large: true)

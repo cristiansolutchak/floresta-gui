@@ -97,7 +97,7 @@ Peer _peer(
   bool inbound = false,
   String transport = 'V2',
   List<String> services = const ['NETWORK', 'WITNESS', 'P2P_V2'],
-  String kind = 'regular',
+  String kind = 'outbound-full-relay',
 }) => Peer(
   id: id,
   address: address,
@@ -113,12 +113,26 @@ Peer _peer(
 const _utreexo = ['NETWORK', 'WITNESS', 'UTREEXO', 'UTREEXO_ARCHIVE'];
 
 final _peers = [
-  _peer(1, '192.0.2.18:8333', '/Floresta:0.10.0/', services: _utreexo),
-  _peer(2, '198.51.100.7:8333', '/utreexod:0.5.0/', services: _utreexo),
+  // The app adds Utreexo archive peers itself (addnode), so these are
+  // manual.
+  _peer(
+    1,
+    '192.0.2.18:8333',
+    '/Floresta:0.10.0/',
+    services: _utreexo,
+    kind: 'manual',
+  ),
+  _peer(
+    2,
+    '198.51.100.7:8333',
+    '/utreexod:0.5.0/',
+    services: _utreexo,
+    kind: 'manual',
+  ),
   _peer(3, '203.0.113.42:8333', '/Satoshi:30.0.0/'),
   _peer(4, '192.0.2.77:8333', '/Satoshi:29.1.0/'),
   _peer(5, '198.51.100.120:8333', '/Satoshi:30.0.0/', transport: 'V1'),
-  _peer(6, '203.0.113.9:8333', '/Satoshi:28.2.0/'),
+  _peer(6, '203.0.113.9:8333', '/Satoshi:28.2.0/', kind: 'block-relay-only'),
   _peer(7, '192.0.2.201:8333', '/Satoshi:30.0.0/'),
   _peer(
     8,

@@ -1,4 +1,5 @@
 import 'package:floresta_gui/features/node/domain/log_category.dart';
+import 'package:floresta_gui/features/node/domain/peer.dart';
 import 'package:floresta_gui/features/node/domain/peer_address.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -139,7 +140,7 @@ void main() {
     });
   });
 
-  group('validatePeerAddress (v0.9.1 addnode)', () {
+  group('validatePeerAddress (IP addresses only)', () {
     for (final ok in [
       '1.2.3.4:8333',
       '1.2.3.4',
@@ -163,6 +164,43 @@ void main() {
         'refuses "$bad"',
         () => expect(validatePeerAddress(bad).isLeft(), isTrue),
       );
+    }
+
+    // florestad resolves host names since c7d906de (v0.10.0): the limit is
+    // this app's, and the message must not blame Floresta (2026-12-19).
+    test('a host name is refused as this app\'s limit', () {
+      final reason = validatePeerAddress(
+        'seed.example.com:8333',
+      ).getLeft().toNullable();
+      expect(reason, contains('This app accepts IP addresses only'));
+      expect(reason, isNot(contains('Floresta')));
+    });
+  });
+
+  group('Peer.kindLabel', () {
+    Peer peer(String kind) => Peer(
+      id: 1,
+      address: '1.2.3.4:8333',
+      userAgent: '',
+      inbound: false,
+      kind: kind,
+      state: 'Ready',
+      transport: 'V2',
+      initialHeight: 0,
+      services: const [],
+    );
+    for (final (kind, label) in [
+      // florestad v0.10.0: Bitcoin Core's names.
+      ('outbound-full-relay', 'Full relay'),
+      ('block-relay-only', 'Block relay'),
+      ('addr-fetch', 'Address fetch'),
+      ('manual', 'Manual'),
+      ('feeler', 'Feeler'),
+      // v0.9.1.
+      ('regular', 'Regular'),
+      ('', ''),
+    ]) {
+      test('"$kind" reads "$label"', () => expect(peer(kind).kindLabel, label));
     }
   });
 }
