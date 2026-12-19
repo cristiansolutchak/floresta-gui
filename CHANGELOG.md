@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.0.1-rc.1 (unreleased)
+## v0.0.1-rc.1 (2026-12-19), release candidate
 
 Release candidate for 0.0.1. It installs Floresta v0.10.0, adds a Windows package and a home-server image for Docker and Umbrel, and helps a node that fell far behind catch up.
 
