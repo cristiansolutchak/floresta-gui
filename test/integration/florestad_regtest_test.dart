@@ -11,7 +11,7 @@
 /// the node is pinned with `--connect` to a closed loopback port: it cannot
 /// reach a developer's bitcoind, any other node, or the internet.
 @Tags(['integration'])
-@TestOn('mac-os || linux')
+@TestOn('mac-os || linux || windows')
 library;
 
 import 'dart:io';

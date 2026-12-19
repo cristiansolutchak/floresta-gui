@@ -10,6 +10,9 @@
 // peers use documentation addresses (RFC 5737) and the wallet is the
 // Bitcoin Core regtest fixture. The cover needs the logo art
 // (assets/app-icon/img-announcement-post1.png), which is not in git.
+//
+// It also renders the macOS .dmg window's background
+// (tool/macos/dmg-background@2x.png, used by tool/package_macos.sh).
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -38,6 +41,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart' hide State;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -283,14 +287,18 @@ class _Scene {
   }
 }
 
-Future<void> _save(WidgetTester tester, String name) async {
+Future<void> _save(
+  WidgetTester tester,
+  String name, {
+  String dir = _out,
+}) async {
   await tester.pumpAndSettle();
   final boundary =
       _shot.currentContext!.findRenderObject()! as RenderRepaintBoundary;
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: _ratio);
     final png = await image.toByteData(format: ui.ImageByteFormat.png);
-    File('$_out/$name.png')
+    File('$dir/$name.png')
       ..createSync(recursive: true)
       ..writeAsBytesSync(png!.buffer.asUint8List());
   });
@@ -427,6 +435,262 @@ void main() {
     expect(jpeg.exitCode, 0, reason: '${jpeg.stderr}');
     File('$_out/cover.png').deleteSync();
   });
+
+  testWidgets('dmg background', skip: !_enabled, (tester) async {
+    tester.view.physicalSize = dmgWindow * _ratio;
+    tester.view.devicePixelRatio = _ratio;
+    addTearDown(tester.view.reset);
+    final glyph = await tester.runAsync(
+      () => vg.loadPicture(
+        const SvgStringLoader(
+          _appsGlyphSvg,
+          theme: SvgTheme(currentColor: Color(0xFF2A69B3)),
+        ),
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _shot,
+        child: Directionality(
+          textDirection: TextDirection.ltr,
+          child: _DmgBackground(glyph: glyph!.picture),
+        ),
+      ),
+    );
+    await _save(tester, 'dmg-background@2x', dir: 'tool/macos');
+  });
+}
+
+/// The .dmg window (660 x 420 points): brand green, a title, and an arrow
+/// from the app (left icon) to Applications (right icon). The icons and
+/// their labels are Finder's, placed by tool/macos/dmg_settings.py at
+/// [dmgAppIcon] and [dmgApplicationsIcon]. Finder draws the labels black in
+/// light mode and white in dark mode, so the band under the icons is a mid
+/// tone (#4A7A74) on which both read at about 4.5:1.
+///
+/// Finder on macOS 26.3 draws no icon for a symlink or alias (the
+/// Applications link shows an empty placeholder), so a folder is drawn
+/// where it sits: covered by Finder's own icon where it draws one. Everything stays in the top 320 points, which stay visible when
+/// the reader's Finder shows its tab bar and status bar.
+const dmgWindow = Size(660, 420);
+const dmgAppIcon = Offset(170, 205);
+const dmgApplicationsIcon = Offset(490, 205);
+
+class _DmgBackground extends StatelessWidget {
+  const _DmgBackground({required this.glyph});
+
+  /// The App Store-style "A" drawn on the Applications folder.
+  final ui.Picture glyph;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget glow(Offset at) => Positioned(
+      left: at.dx - 110,
+      top: at.dy - 110,
+      child: const SizedBox.square(
+        dimension: 220,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              colors: [Color(0x1FFFFFFF), Color(0x00FFFFFF)],
+              stops: [0, .7],
+            ),
+          ),
+        ),
+      ),
+    );
+    return DefaultTextStyle(
+      style: const TextStyle(fontFamily: 'SpaceGrotesk', color: Colors.white),
+      child: SizedBox.fromSize(
+        size: dmgWindow,
+        child: Stack(
+          children: [
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xFF1C3734),
+                      Color(0xFF35605B),
+                      Color(0xFF4A7A74),
+                      Color(0xFF4A7A74),
+                      Color(0xFF2B4F4B),
+                    ],
+                    stops: [0, .38, .6, .75, 1],
+                  ),
+                ),
+              ),
+            ),
+            glow(dmgAppIcon),
+            glow(dmgApplicationsIcon),
+            const Positioned.fill(child: CustomPaint(painter: _DmgArrow())),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 30,
+              child: Column(
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CustomPaint(
+                        size: Size(22, 22 * 25 / 27),
+                        painter: _LogoPainter(),
+                      ),
+                      const SizedBox(width: 10),
+                      const Text(
+                        'Install Floresta',
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Drag Floresta into the Applications folder',
+                    style: TextStyle(fontSize: 14.5, color: Color(0xFFDCEFEA)),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: dmgApplicationsIcon.dx - 64,
+              top: dmgApplicationsIcon.dy - 64,
+              child: CustomPaint(
+                size: const Size.square(128),
+                painter: _AppsFolder(glyph),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The App Store-style "A" for the Applications folder (24 x 24 viewBox),
+/// supplied by the project owner (2026-12-19).
+const _appsGlyphSvg = '''
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <path d="M0 0h24v24H0z" fill="none" />
+  <path fill="currentColor" d="M3 17a1 1 0 0 1 0-2h10.5c1 0 2 2 1.5 2zm14 0a1 1 0 0 1 0-2h4a1 1 0 0 1 0 2zM12.633 3.501a1 1 0 0 1 1.734.998L7.46 16.495a1 1 0 0 1-1.734-.997zM4 18.5c.5-1 3.5-2 2.5-.28A853 853 0 0 1 4.867 21a1 1 0 0 1-1.734-.998zM9.133 4.499a1 1 0 1 1 1.734-.998L12.61 6.53a1 1 0 1 1-1.733.998zM13 11.5c-.898-1.5 0-4.5.716-3.004L20.366 20a1 1 0 0 1-1.733.998z" />
+</svg>
+''';
+
+/// A small blue folder with [glyph], in the style of macOS's Applications
+/// folder (drawn here, not Apple's artwork), in a 128-point icon frame.
+class _AppsFolder extends CustomPainter {
+  const _AppsFolder(this.glyph);
+
+  final ui.Picture glyph;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    RRect box(double l, double t, double r, double b, double radius) =>
+        RRect.fromLTRBR(l, t, r, b, Radius.circular(radius));
+    final body = box(24, 52, 104, 104, 9);
+    canvas
+      // Shadow, back panel with its tab, front panel.
+      ..drawRRect(
+        body.shift(const Offset(0, 3)),
+        Paint()
+          ..color = const Color(0x40000000)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+      )
+      ..drawRRect(
+        box(26, 39, 56, 54, 6),
+        Paint()..color = const Color(0xFF3F8DDB),
+      )
+      ..drawRRect(
+        box(24, 45, 104, 100, 9),
+        Paint()..color = const Color(0xFF3F8DDB),
+      )
+      ..drawRRect(
+        body,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF8FCBFB), Color(0xFF5AA7EF)],
+          ).createShader(body.outerRect),
+      )
+      ..drawLine(
+        const Offset(32, 53.2),
+        const Offset(96, 53.2),
+        Paint()
+          ..color = const Color(0x80FFFFFF)
+          ..strokeWidth = 1.2,
+      );
+    // The glyph, pressed into the folder like the ones macOS puts there:
+    // blended once as a layer.
+    const glyphSize = 38.0;
+    canvas
+      ..saveLayer(Offset.zero & size, Paint()..color = const Color(0xB3000000))
+      ..translate(64 - glyphSize / 2, 79 - glyphSize / 2)
+      ..scale(glyphSize / 24)
+      ..drawPicture(glyph)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_AppsFolder oldDelegate) => false;
+}
+
+/// A light arrow from the app's icon to Applications, curving up a little.
+class _DmgArrow extends CustomPainter {
+  const _DmgArrow();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final from = dmgAppIcon + const Offset(88, 0);
+    final to = dmgApplicationsIcon - const Offset(92, 0);
+    final control = Offset((from.dx + to.dx) / 2, from.dy - 34);
+    final paint = Paint()
+      ..color = const Color(0xF2F2FBF8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final shadow = Paint()
+      ..color = const Color(0x40000000)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    final curve = Path()
+      ..moveTo(from.dx, from.dy)
+      ..quadraticBezierTo(control.dx, control.dy, to.dx, to.dy);
+    // The head points along the curve's end tangent.
+    final dir = (to - control) / (to - control).distance;
+    final normal = Offset(-dir.dy, dir.dx);
+    final head = Path()
+      ..moveTo(
+        to.dx - dir.dx * 18 + normal.dx * 13,
+        to.dy - dir.dy * 18 + normal.dy * 13,
+      )
+      ..lineTo(to.dx, to.dy)
+      ..lineTo(
+        to.dx - dir.dx * 18 - normal.dx * 13,
+        to.dy - dir.dy * 18 - normal.dy * 13,
+      );
+    canvas
+      ..save()
+      ..translate(0, 3)
+      ..drawPath(curve, shadow)
+      ..drawPath(head, shadow)
+      ..restore()
+      ..drawPath(curve, paint)
+      ..drawPath(head, paint);
+  }
+
+  @override
+  bool shouldRepaint(_DmgArrow oldDelegate) => false;
 }
 
 /// The README's cover, after the beta launch post's art: the 3D logo on

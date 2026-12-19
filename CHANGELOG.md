@@ -27,12 +27,14 @@ Release candidate for 0.0.1. It installs Floresta v0.10.0, adds a Windows packag
 ### Home server and Umbrel
 
 - The app also runs in a browser: a small server runs `florestad` and serves the web build. One Docker image holds both, for linux/amd64 and linux/arm64: `ghcr.io/cristiansolutchak/floresta-gui:0.0.1-rc.1`. On a phone the page uses a bottom bar instead of the sidebar.
-- `packaging/umbrel` holds an Umbrel app for that image, behind Umbrel's own login. It has not been tried on an Umbrel device yet.
+- Umbrel: add `https://github.com/cristiansolutchak/floresta-gui` as a community app store in umbrelOS and install Floresta, which runs that image behind Umbrel's own login. Checked against umbrelOS's code and run the way umbrelOS runs apps, but not yet tried on an Umbrel device.
 
 ### Other changes
 
 - Resetting the node's data shows its progress and removes every file `florestad` creates, except the Swift Sync hints file.
 - macOS: double-clicking the top bar zooms the window, as a title bar does.
+- macOS: the `.dmg` window shows how to install (drag Floresta into Applications), and the licence files moved inside the app.
+- Windows: the `.zip` includes the Visual C++ runtime the app needs, so it starts on a PC without the Visual C++ Redistributable, and its checksum file has Unix line endings.
 - Clearer status, sync and setup wording.
 
 ### Renamed to floresta-gui
@@ -69,8 +71,8 @@ The Docker image is `ghcr.io/cristiansolutchak/floresta-gui:0.0.1-rc.1`.
 |---|---|
 | macOS 11+ (universal app) | Run on Apple Silicon during development; Intel builds only under Rosetta. |
 | Linux arm64 and x64 (glibc 2.34+) | Built and packaged in clean Debian 12 containers. Other distributions are untested. |
-| Windows 10+ x64 | Built and packaged in CI; **not yet tested on Windows**. No in-app updates. |
-| Docker (linux/amd64, linux/arm64) | Image run with Docker on both; not yet tried on an Umbrel device. |
+| Windows 10+ x64 | Built, packaged and opened on a Windows Server 2022 CI runner, where the integration tests install and run `florestad` v0.10.0. Not yet tried on a Windows 10 or 11 PC. No in-app updates. |
+| Docker (linux/amd64, linux/arm64) | Image run with Docker on both, and the way umbrelOS runs apps; not yet tried on an Umbrel device. |
 
 ### Known issues
 

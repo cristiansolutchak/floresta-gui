@@ -4,6 +4,11 @@
 # built locally. Nothing is signed or published here: the packages are
 # uploaded as workflow artifacts.
 #
+# On Windows it also opens the packaged app (tool\windows\smoke_test.ps1,
+# screenshot uploaded) and runs the integration tests against the published
+# florestad for Windows: install from a signed manifest, the installer
+# screen, the node's lifecycle and re-attaching to a running node.
+#
 # Run it from the Actions tab once this file is on the default branch, or by
 # pushing a branch named packages/<anything> (a workflow on another branch
 # cannot be dispatched by hand).
@@ -51,11 +56,70 @@ jobs:
         run: |
           tool\windows\package_windows.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Open the packaged app
+        shell: pwsh
+        run: |
+          $zip = (Get-ChildItem dist -Filter 'floresta-gui-*-windows-x64.zip').FullName
+          tool\windows\smoke_test.ps1 -Zip $zip -Shot "$env:RUNNER_TEMP\windows-app.png"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-windows-x64
           path: dist/
           if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: windows-app-screenshot
+          path: ${{ runner.temp }}/windows-app.png
+          if-no-files-found: warn
+
+  windows-integration:
+    name: Windows integration tests
+    runs-on: windows-2022
+    timeout-minutes: 60
+    env:
+      # florestad v0.10.0 as the app installs it (floresta-gui-release,
+      # florestad/rpc-cookie, signed manifest serial 2026121801).
+      RELEASE_COMMIT: aa55ebf656ead8e4392f30eb3c83b64ff915fdd2
+      FLORESTAD_EXE: florestad-v0.10.0-windows-x64.exe
+      FLORESTAD_SHA256: ef02869fd9ecdfdc84a57836109e3fadbc250b9fc64a846610569b225aa48ba5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Flutter ${{ env.FLUTTER_VERSION }}
+        shell: pwsh
+        run: |
+          git clone -q --depth 1 --branch $env:FLUTTER_VERSION https://github.com/flutter/flutter.git C:\flutter
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "C:\flutter\bin" >> $env:GITHUB_PATH
+          C:\flutter\bin\flutter.bat config --no-analytics
+          C:\flutter\bin\flutter.bat --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: florestad for Windows
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'florestad'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          $base = "https://raw.githubusercontent.com/cristiansolutchak/floresta-gui-release/$env:RELEASE_COMMIT/florestad/rpc-cookie"
+          foreach ($f in $env:FLORESTAD_EXE, "$env:FLORESTAD_EXE.build-info.json") {
+            Invoke-WebRequest "$base/$f" -OutFile (Join-Path $dir $f)
+          }
+          $exe = Join-Path $dir $env:FLORESTAD_EXE
+          $sum = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          if ($sum -ne $env:FLORESTAD_SHA256) { throw "florestad checksum $sum" }
+          & $exe --version
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "FLORESTA_ARTIFACT_DIR=$dir" >> $env:GITHUB_ENV
+          "FLORESTAD_PATH=$exe" >> $env:GITHUB_ENV
+      - name: Integration tests
+        shell: pwsh
+        run: |
+          flutter test --reporter expanded `
+            test/integration/florestad_regtest_test.dart `
+            test/integration/node_reattach_regtest_test.dart `
+            test/integration/artifact_install_regtest_test.dart `
+            test/integration/installer_screen_test.dart
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
   linux-x64:
     name: Linux x64
