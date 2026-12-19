@@ -35,7 +35,7 @@ The screens are rendered from the app with sample data ([`test/readme_screenshot
   - **Swift Sync** (default for new mainnet and signet nodes): downloads a hints file, then processes blocks from the first one in parallel, without Utreexo proofs.
   - **Fast Start:** starts from the Utreexo state built into Floresta.
   - **Full validation.**
-- **Runs the node as a child process.** JSON-RPC is bound to `127.0.0.1` only, since it has no authentication, and the data folder is private to your user. The app stops the node cleanly and reconnects to one it left running.
+- **Runs the node as a child process.** JSON-RPC is bound to `127.0.0.1` only, the app logs in with the node's cookie file, and the data folder is private to your user. The app stops the node cleanly and reconnects to one it left running.
 - **Dashboard:**
   - Overview and Sync, with progress that keeps blocks the node verified apart from what it accepted;
   - Peers, with Add Peer;
@@ -51,9 +51,10 @@ The screens are rendered from the app with sample data ([`test/readme_screenshot
 |---|---|
 | macOS 11+ (Apple Silicon and Intel) | Tested on Apple Silicon; Intel builds tested under Rosetta only. |
 | Linux arm64 and x64 (glibc 2.34+) | Tested in Debian 12 containers. Other distributions are untested. |
-| Windows 10+ x64 | Builds in CI; not tested on Windows. No in-app updates. |
+| Windows 10+ x64 | Built and packaged in CI; not yet tested on Windows. No in-app updates. |
+| Docker (linux/amd64, linux/arm64) | Image run with Docker on both; not yet tried on an Umbrel device. |
 
-The `florestad` builds the app installs are from Floresta `master` at commit `3a47993` (it reports `v0.9.0`; it includes Swift Sync, which the `v0.9.1` tag lacks). They are published, with their build records, in [floresta-gui-release](https://github.com/cristiansolutchak/floresta-gui-release).
+The `florestad` builds the app installs are Floresta `v0.10.0` (tag `cff054c`), which includes Swift Sync. They are published, with their build records, in [floresta-gui-release](https://github.com/cristiansolutchak/floresta-gui-release).
 
 ## Prerequisites
 
@@ -91,6 +92,7 @@ On Windows: `tool\windows\build_app.ps1 production`, then `tool\windows\package_
 
 - **macOS:** open the `.dmg` and drag Floresta to Applications. The app is not yet signed with an Apple Developer ID, so the first launch needs System Settings → Privacy & Security → **Open Anyway**.
 - **Linux:** run `sudo apt install ./floresta-gui_<version>_<arch>.deb`. Alternatively, unpack the `.tar.gz` into a folder you own and run `floresta-gui/floresta_gui`; that copy updates itself.
+- **Windows:** unpack the `.zip` and run `floresta_gui.exe`. The app is not code-signed, so Windows may warn about an unknown publisher. It does not update itself yet: download new versions from the Releases page.
 
 Node data lives in `~/.floresta/` (one folder per network) unless you choose another folder. Removing the app never deletes it.
 
@@ -104,6 +106,12 @@ docker run -d --name floresta -p 127.0.0.1:8080:8080 -v floresta-data:/data flor
 ```
 
 Then open `http://127.0.0.1:8080`. All data lives in the `/data` volume. The server has no login of its own, so publish the port only to a network you trust, or behind a proxy that authenticates (as a home-server platform does). florestad's RPC and Electrum ports stay inside the container. In the browser the app cannot install or update `florestad`, choose folders or ports, or save files: the image decides those.
+
+The image is also published for linux/amd64 and linux/arm64 as `ghcr.io/cristiansolutchak/floresta-gui:<version>`.
+
+### Umbrel
+
+`packaging/umbrel` holds an Umbrel community app store with one app: the published image behind Umbrel's app proxy, which adds Umbrel's login, with the node's data in the app's data folder. It has **not been tried on an Umbrel device yet**. Umbrel adds a community store from a Git repository's URL, and its [template](https://github.com/getumbrel/umbrel-community-app-store) keeps `umbrel-app-store.yml` at the repository's root. To try it, copy the contents of `packaging/umbrel` into a repository of your own and add that repository's URL in Umbrel's App Store.
 
 ## Tests
 
