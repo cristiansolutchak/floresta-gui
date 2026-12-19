@@ -9,7 +9,7 @@
 /// runs on the real machine before and while the node holds its port.
 /// Isolation as in florestad_regtest_test.dart.
 @Tags(['integration'])
-@TestOn('mac-os || linux')
+@TestOn('mac-os || linux || windows')
 library;
 
 import 'dart:io';

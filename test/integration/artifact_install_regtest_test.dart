@@ -11,7 +11,7 @@
 /// waits for RPC and stops it with the `stop` RPC. Isolation as in
 /// florestad_regtest_test.dart: temp data dir, loopback ports, one dead peer.
 @Tags(['integration'])
-@TestOn('mac-os || linux')
+@TestOn('mac-os || linux || windows')
 library;
 
 import 'dart:convert';
