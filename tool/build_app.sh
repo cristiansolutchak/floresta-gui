@@ -49,5 +49,14 @@ case "$(uname -s)" in
 esac
 
 cd "$root"
-flutter build "$target" --release --dart-define-from-file="$config"
+extra=()
+if [[ "$target" == macos ]]; then
+  # The in-app updater requires CFBundleShortVersionString to be exactly
+  # major.minor.patch (Apple wants numbers only there), and Flutter would
+  # turn a pre-release such as 0.0.1-rc.1 into 0.0.1.1. The build number
+  # still comes from pubspec.yaml.
+  name="$(awk '/^version:/ { split($2, v, "+"); print v[1] }' "$root/pubspec.yaml")"
+  extra=(--build-name="${name%%-*}")
+fi
+flutter build "$target" --release --dart-define-from-file="$config" ${extra[@]+"${extra[@]}"}
 echo "build_app: built $flavor for $target"

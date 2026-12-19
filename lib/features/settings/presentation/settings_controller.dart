@@ -1,5 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../../../core/build_flavor.dart';
 import '../../../core/errors/failure.dart';
@@ -20,7 +20,7 @@ extension BuildFlavorNetwork on BuildFlavor {
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => SharedPrefsSettingsRepository(
-    ref.watch(sharedPreferencesProvider),
+    ref.watch(preferencesStoreProvider),
     defaultNetwork: ref.watch(buildFlavorProvider).defaultNetwork,
   ),
 );

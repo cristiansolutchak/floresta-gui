@@ -1,6 +1,6 @@
-import 'dart:ffi' show Abi;
-
 import 'package:equatable/equatable.dart';
+
+import 'host_platform_stub.dart' if (dart.library.ffi) 'host_platform_abi.dart';
 
 enum HostOs {
   macos('macOS'),
@@ -41,28 +41,23 @@ enum UpstreamSupport {
 class HostPlatform extends Equatable {
   const HostPlatform(this.os, this.arch);
 
-  /// Derives the platform from the running Dart ABI.
-  ///
-  /// `Abi.current()` reports the architecture the app was compiled for, which
-  /// on Apple Silicon under Rosetta is x64. That is the right answer here: it
-  /// is the architecture a `florestad` binary must match to be spawned
-  /// without translation surprises.
-  factory HostPlatform.fromAbi(Abi abi) => switch (abi) {
-    Abi.macosArm64 => const HostPlatform(HostOs.macos, CpuArch.arm64),
-    Abi.macosX64 => const HostPlatform(HostOs.macos, CpuArch.x64),
-    Abi.linuxArm64 => const HostPlatform(HostOs.linux, CpuArch.arm64),
-    Abi.linuxX64 => const HostPlatform(HostOs.linux, CpuArch.x64),
-    Abi.windowsArm64 => const HostPlatform(HostOs.windows, CpuArch.arm64),
-    Abi.windowsX64 => const HostPlatform(HostOs.windows, CpuArch.x64),
-    _ => const HostPlatform(HostOs.other, CpuArch.other),
-  };
-
-  factory HostPlatform.current() => HostPlatform.fromAbi(Abi.current());
+  /// The platform this app runs on: from the Dart ABI on desktop
+  /// (`host_platform_abi.dart`), unknown in a browser.
+  factory HostPlatform.current() => currentHostPlatform();
 
   final HostOs os;
   final CpuArch arch;
 
   String get label => '${os.label} (${arch.label})';
+
+  /// For the app's server to tell the web build what it runs on.
+  Map<String, Object?> toJson() => {'os': os.name, 'arch': arch.name};
+
+  /// Unknown names read as [HostOs.other] / [CpuArch.other].
+  factory HostPlatform.fromJson(Map<String, Object?> json) => HostPlatform(
+    HostOs.values.asNameMap()[json['os']] ?? HostOs.other,
+    CpuArch.values.asNameMap()[json['arch']] ?? CpuArch.other,
+  );
 
   /// GitHub-hosted `macos-latest` runners are arm64 and `ubuntu-latest` /
   /// `windows-latest` are x64, so only those pairs count as CI-tested.
@@ -83,4 +78,18 @@ class HostPlatform extends Equatable {
 
   @override
   List<Object?> get props => [os, arch];
+}
+
+/// What Diagnostics says the app runs on. In the web build that is the
+/// machine of the app's server, not the browser's: "Umbrel · Linux
+/// (arm64)" when the server was told the name of its host
+/// (`FLORESTA_HOST_LABEL`), "Linux (x86_64) server" otherwise.
+String describeHost(
+  HostPlatform platform, {
+  bool viaServer = false,
+  String? host,
+}) {
+  final name = host?.trim();
+  if (name != null && name.isNotEmpty) return '$name · ${platform.label}';
+  return viaServer ? '${platform.label} server' : platform.label;
 }

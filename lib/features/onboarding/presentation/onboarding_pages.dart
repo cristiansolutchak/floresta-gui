@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_theme.dart';
 import '../../../core/build_flavor.dart';
+import '../../../core/platform/capabilities.dart';
 import '../../../core/providers.dart';
 import '../../../shared/format.dart';
 import '../../../shared/widgets/common.dart';
@@ -20,11 +21,15 @@ import '../../settings/presentation/settings_controller.dart';
 import '../../settings/presentation/sync_method_labels.dart';
 import 'wizard_widgets.dart';
 
-class WelcomePage extends StatelessWidget {
+class WelcomePage extends ConsumerWidget {
   const WelcomePage({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    // On a home server the node comes with the app; nothing is installed.
+    final installs = ref.watch(
+      platformCapabilitiesProvider.select((c) => c.canInstallFlorestad),
+    );
     final colors = context.colors;
     final accent = Theme.of(context).colorScheme.primary;
     Widget point(IconData icon, String title, String body) => Padding(
@@ -58,9 +63,11 @@ class WelcomePage extends StatelessWidget {
 
     return WizardFrame(
       title: 'Welcome to Floresta',
-      subtitle:
-          'Run your own Bitcoin node in a few clicks. This app installs '
-          'Floresta, sets it up and keeps it running, with no terminal.',
+      subtitle: installs
+          ? 'Run your own Bitcoin node in a few clicks. This app installs '
+                'Floresta, sets it up and keeps it running, with no terminal.'
+          : 'Run your own Bitcoin node in a few clicks. Floresta comes with '
+                'this app: choose how it runs, and it keeps running.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -91,12 +98,14 @@ class WelcomePage extends StatelessWidget {
               child: const Text('Get started'),
             ),
           ),
-          const SizedBox(height: 10),
-          Text(
-            'Nothing is downloaded until you choose to install.',
-            textAlign: TextAlign.center,
-            style: context.text.bodySmall?.copyWith(color: colors.muted),
-          ),
+          if (installs) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Nothing is downloaded until you choose to install.',
+              textAlign: TextAlign.center,
+              style: context.text.bodySmall?.copyWith(color: colors.muted),
+            ),
+          ],
         ],
       ),
     );
@@ -206,23 +215,25 @@ class _SetupStepPageState extends ConsumerState<SetupStepPage> {
     );
     final (title, subtitle, body) = switch (_step) {
       0 => (
-        'Choose a network',
-        'Which Bitcoin network should this node follow?',
+        'Choose your Bitcoin network',
+        'Which network should this node follow? Only Mainnet uses real '
+            'bitcoin.',
         _NetworkStep(draft: _draft, onChanged: _edit),
       ),
       1 => (
-        'Storage',
-        'Where Floresta keeps the chain state, block filters and the '
-            'watch-only wallet.',
+        'Choose where Floresta stores node data',
+        'The folder for the chain state, block filters and the watch-only '
+            'wallet.',
         _StorageStep(draft: _draft, onChanged: _edit),
       ),
       2 => (
-        'Sync',
-        'How the node gets to the tip of the chain.',
+        'Synchronization options',
+        'How the node gets to the tip of the chain, and what it takes on '
+            'trust until then.',
         _SyncMethodStep(draft: _draft, onChanged: _edit),
       ),
       3 => (
-        'Services',
+        'Choose which services Floresta should provide',
         'What your node offers to the wallets on this computer.',
         _ServicesStep(draft: _draft, onChanged: _edit),
       ),
@@ -252,7 +263,8 @@ class _SetupStepPageState extends ConsumerState<SetupStepPage> {
         primary: _step == _review
             ? FilledButton(
                 onPressed: _saving ? null : _finish,
-                child: const Text('Finish'),
+                // Says what the click does: save only, or save and start.
+                child: Text(_startNow ? 'Start Floresta' : 'Finish setup'),
               )
             : next,
         child: body,
@@ -354,6 +366,9 @@ class _StorageStepState extends ConsumerState<_StorageStep> {
   Widget build(BuildContext context) {
     final platform = ref.watch(hostPlatformProvider);
     final env = ref.watch(environmentProvider);
+    final canChoose = ref
+        .watch(platformCapabilitiesProvider)
+        .canChooseDataFolder;
     final draft = widget.draft;
     final dir = draft.effectiveDataDir(
       homeDir: env['HOME'] ?? env['USERPROFILE'],
@@ -375,21 +390,24 @@ class _StorageStepState extends ConsumerState<_StorageStep> {
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            OutlinedButton(
-              onPressed: () async {
-                final picked = await getDirectoryPath(
-                  confirmButtonText: 'Use this folder',
-                );
-                if (picked != null) {
-                  widget.onChanged(draft.copyWith(dataDir: Option.of(picked)));
-                }
-              },
-              child: const Text('Browse…'),
-            ),
+            if (canChoose) const SizedBox(width: 8),
+            if (canChoose)
+              OutlinedButton(
+                onPressed: () async {
+                  final picked = await getDirectoryPath(
+                    confirmButtonText: 'Use this folder',
+                  );
+                  if (picked != null) {
+                    widget.onChanged(
+                      draft.copyWith(dataDir: Option.of(picked)),
+                    );
+                  }
+                },
+                child: const Text('Browse…'),
+              ),
           ],
         ),
-        if (draft.dataDir != null)
+        if (draft.dataDir != null && canChoose)
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton(
@@ -602,6 +620,7 @@ class _ServicesStep extends StatelessWidget {
         ),
         if (filters && draft.network.isMainnet) ...[
           DropdownButtonFormField<int?>(
+            isExpanded: true,
             initialValue: draft.walletBirthdayYear,
             decoration: const InputDecoration(
               labelText: 'Wallet history starts in',
@@ -644,7 +663,8 @@ class _ServicesStep extends StatelessWidget {
           trailingNote: '127.0.0.1:${draft.effectiveRpcPort}',
           subtitle:
               'How this app reads the node\'s state and starts or stops '
-              'it. It has no password, so it only listens on this computer.',
+              'it. It only listens on this computer, and the app logs in '
+              'with the cookie file Floresta writes to its data folder.',
           selected: true,
           control: OptionControl.toggle,
         ),
@@ -670,8 +690,8 @@ class _ServicesStep extends StatelessWidget {
               ),
               _NotOffered(
                 'Remote access to the node',
-                'The node API has no password, so it is never offered beyond '
-                    'this computer.',
+                'The node API can stop the node and read your watch-only '
+                    'wallets, so it is never offered beyond this computer.',
               ),
               _NotOffered(
                 'ZeroMQ notifications and Prometheus metrics',

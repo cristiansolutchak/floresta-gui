@@ -73,6 +73,57 @@ class WalletSyncData extends Equatable {
   /// Verified (height, blockHash) of the tip at the last successful sync.
   final ({int height, String hash})? tip;
 
+  /// Stored as JSON (`schemaVersion` 1). Public chain data only.
+  static const schemaVersion = 1;
+
+  Map<String, Object?> toJson() => {
+    'schemaVersion': schemaVersion,
+    'statuses': statuses,
+    'histories': histories,
+    'transactions': transactions.map(
+      (k, t) => MapEntry(k, {
+        'raw': t.rawHex,
+        'height': t.height,
+        'verifiedBlockHash': t.verifiedBlockHash,
+      }),
+    ),
+    'tip': tip == null ? null : {'height': tip!.height, 'hash': tip!.hash},
+  };
+
+  /// Throws [FormatException] for another schema, or a cast error for a
+  /// malformed document.
+  static WalletSyncData fromJson(Map<String, Object?> json) {
+    if (json['schemaVersion'] != schemaVersion) {
+      throw FormatException('unsupported schema ${json['schemaVersion']}');
+    }
+    final tip = json['tip'] as Map<String, Object?>?;
+    return WalletSyncData(
+      statuses: (json['statuses']! as Map<String, Object?>).map(
+        (k, v) => MapEntry(k, v as String?),
+      ),
+      histories: (json['histories']! as Map<String, Object?>).map(
+        (k, v) => MapEntry(k, (v! as List).cast<String>()),
+      ),
+      transactions: (json['transactions']! as Map<String, Object?>).map((k, v) {
+        final t = v! as Map<String, Object?>;
+        return MapEntry(
+          k,
+          StoredTx(
+            rawHex: t['raw']! as String,
+            height: (t['height']! as num).toInt(),
+            verifiedBlockHash: t['verifiedBlockHash'] as String?,
+          ),
+        );
+      }),
+      tip: tip == null
+          ? null
+          : (
+              height: (tip['height']! as num).toInt(),
+              hash: tip['hash']! as String,
+            ),
+    );
+  }
+
   @override
   List<Object?> get props => [statuses, histories, transactions, tip];
 }

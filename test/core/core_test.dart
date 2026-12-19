@@ -1,31 +1,32 @@
 import 'dart:ffi' show Abi;
 
-import 'package:floresta_desktop/core/logging/log_buffer.dart';
-import 'package:floresta_desktop/core/platform/host_platform.dart';
-import 'package:floresta_desktop/core/security/sensitive_data.dart';
+import 'package:floresta_gui/core/logging/log_buffer.dart';
+import 'package:floresta_gui/core/platform/host_platform.dart';
+import 'package:floresta_gui/core/platform/host_platform_abi.dart';
+import 'package:floresta_gui/core/security/sensitive_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../helpers/fake_process.dart';
 
 void main() {
-  group('HostPlatform.fromAbi', () {
+  group('hostPlatformFromAbi', () {
     test('maps desktop ABIs to OS and architecture', () {
       expect(
-        HostPlatform.fromAbi(Abi.macosArm64),
+        hostPlatformFromAbi(Abi.macosArm64),
         const HostPlatform(HostOs.macos, CpuArch.arm64),
       );
       expect(
-        HostPlatform.fromAbi(Abi.linuxX64),
+        hostPlatformFromAbi(Abi.linuxX64),
         const HostPlatform(HostOs.linux, CpuArch.x64),
       );
       expect(
-        HostPlatform.fromAbi(Abi.windowsX64),
+        hostPlatformFromAbi(Abi.windowsX64),
         const HostPlatform(HostOs.windows, CpuArch.x64),
       );
     });
 
     test('maps non-desktop ABIs to unsupported', () {
-      final p = HostPlatform.fromAbi(Abi.androidArm64);
+      final p = hostPlatformFromAbi(Abi.androidArm64);
       expect(p.os, HostOs.other);
       expect(p.upstreamSupport, UpstreamSupport.unsupported);
     });

@@ -1,3 +1,4 @@
+import '../../../core/electrum/electrum_channel.dart';
 import '../../../core/electrum/electrum_client.dart';
 import '../../../core/electrum/electrum_transport.dart';
 import '../../settings/domain/bitcoin_network.dart';
@@ -6,9 +7,15 @@ import '../domain/node_readiness.dart';
 /// Asks florestad's Electrum server (127.0.0.1, the network's default port,
 /// which is what the app launches with) for its genesis hash.
 class ElectrumProbe {
-  const ElectrumProbe({this.timeout = const Duration(seconds: 5)});
+  const ElectrumProbe({
+    this.timeout = const Duration(seconds: 5),
+    this.connector,
+  });
 
   final Duration timeout;
+
+  /// Null: TCP (the transport's default).
+  final ElectrumConnector? connector;
 
   /// [port] overrides the network default (tests, custom addresses).
   Future<ElectrumCheck> check(BitcoinNetwork network, {int? port}) async {
@@ -17,6 +24,7 @@ class ElectrumProbe {
       port: port ?? network.electrumPort,
       connectTimeout: timeout,
       requestTimeout: timeout,
+      connector: connector,
     );
     try {
       await transport.connect();

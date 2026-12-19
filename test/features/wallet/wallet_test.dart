@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:floresta_desktop/core/errors/failure.dart';
-import 'package:floresta_desktop/core/rpc/json_rpc_client.dart';
-import 'package:floresta_desktop/features/wallet/data/wallet_repository_impl.dart';
-import 'package:floresta_desktop/features/wallet/domain/descriptor_input.dart';
+import 'package:floresta_gui/core/errors/failure.dart';
+import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/features/wallet/data/wallet_repository_impl.dart';
+import 'package:floresta_gui/features/wallet/domain/descriptor_input.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -46,9 +46,14 @@ void main() {
     });
 
     test('explains that bare xpubs need wrapping', () {
-      final f = DescriptorInput.parse(FakeKeys.zpub).getLeft().toNullable();
+      final f = DescriptorInput.parse(FakeKeys.xpub).getLeft().toNullable();
       expect(f, isA<ValidationFailure>());
       expect(f?.recovery, contains('wpkh('));
+    });
+
+    test('lets a bare zpub through: it names its address type', () {
+      // The wallet parser converts it (see slip132_test.dart).
+      expect(DescriptorInput.parse(FakeKeys.zpub).isRight(), isTrue);
     });
 
     test('rejects malformed input', () {

@@ -2,9 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:floresta_desktop/core/errors/failure.dart';
-import 'package:floresta_desktop/core/rpc/json_rpc_client.dart';
-import 'package:floresta_desktop/core/rpc/rpc_failure_mapper.dart';
+import 'package:floresta_gui/core/errors/failure.dart';
+import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/rpc/rpc_cookie.dart';
+import 'package:floresta_gui/core/rpc/rpc_failure_mapper.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:http/http.dart' as http;
@@ -25,6 +26,40 @@ http.Response _json(Object body, [int status = 200]) =>
     http.Response(jsonEncode(body), status);
 
 void main() {
+  group('RPC cookie authorization', () {
+    test('turns the cookie file into a Basic header', () {
+      // Format: json_rpc/auth.rs `generate_cookie` (`__cookie__:<hex>`).
+      final token = 'ab' * 32;
+      expect(
+        basicAuthFromCookie('__cookie__:$token'),
+        'Basic ${base64Encode(utf8.encode('__cookie__:$token'))}',
+      );
+      expect(basicAuthFromCookie('nocolon'), isNull);
+      expect(basicAuthFromCookie('__cookie__:'), isNull);
+      expect(basicAuthFromCookie('__cookie__:caf\u00e9'), isNull);
+    });
+
+    test('the client sends it on every request and re-reads it', () async {
+      final seen = <String?>[];
+      var n = 0;
+      final client = JsonRpcClient(
+        endpoint: Uri.parse('http://127.0.0.1:1/'),
+        httpClient: MockClient((r) async {
+          seen.add(r.headers['Authorization']);
+          return http.Response('{"id":1,"result":1}', 200);
+        }),
+        authorization: () async => 'Basic ${++n}',
+      );
+      await client.call('a');
+      await client.call('b');
+      expect(seen, ['Basic 1', 'Basic 2']);
+    });
+
+    test('a missing cookie file sends no header', () async {
+      expect(await cookieAuthorization('/nonexistent/.cookie')(), isNull);
+    });
+  });
+
   group('JsonRpcClient', () {
     test('sends a JSON-RPC 2.0 POST and returns result', () async {
       late Map<String, Object?> sent;
@@ -131,7 +166,12 @@ void main() {
         ),
       );
       expect(
+        // v0.10.0 answers an empty 401 without (valid) credentials.
         await failureFor(() async => http.Response('', 401)),
+        isA<RpcUnauthorizedFailure>(),
+      );
+      expect(
+        await failureFor(() async => http.Response('<html>', 403)),
         isA<RpcForeignServiceFailure>(),
       );
       expect(

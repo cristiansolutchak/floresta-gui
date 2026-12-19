@@ -17,14 +17,16 @@
 @TestOn('mac-os || linux')
 library;
 
-import 'package:floresta_desktop/core/providers.dart';
-import 'package:floresta_desktop/core/rpc/json_rpc_client.dart';
-import 'package:floresta_desktop/features/node/domain/node_readiness.dart';
-import 'package:floresta_desktop/features/node/presentation/node_controller.dart';
-import 'package:floresta_desktop/features/wallet/data/wallet_repository_impl.dart';
-import 'package:floresta_desktop/features/wallet/domain/descriptor_input.dart';
-import 'package:floresta_desktop/features/wallet/presentation/wallet_controller.dart';
-import 'package:floresta_desktop/features/wallet/presentation/wallet_rescan_controller.dart';
+import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/core/rpc/rpc_cookie.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
+import 'package:floresta_gui/features/node/domain/node_readiness.dart';
+import 'package:floresta_gui/features/node/presentation/node_controller.dart';
+import 'package:floresta_gui/features/wallet/data/wallet_repository_impl.dart';
+import 'package:floresta_gui/features/wallet/domain/descriptor_input.dart';
+import 'package:floresta_gui/features/wallet/presentation/wallet_controller.dart';
+import 'package:floresta_gui/features/wallet/presentation/wallet_rescan_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -50,6 +52,9 @@ void main() {
     client = http.Client();
     floRpc = JsonRpcClient(
       endpoint: cluster.floSettings.rpcEndpoint,
+      authorization: cookieAuthorization(
+        cluster.floSettings.cookiePath(homeDir: null),
+      ),
       httpClient: client,
     );
   });
@@ -88,12 +93,14 @@ void main() {
       expect(loaded.isRight(), isTrue, reason: '$loaded');
 
       SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       var ready = false;
       var now = Duration.zero;
       final container = ProviderContainer(
         overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
+          preferencesStoreProvider.overrideWithValue(prefs),
           walletRepositoryProvider.overrideWithValue(repo),
           rescanClockProvider.overrideWithValue(() => now),
           nodeReadinessProvider.overrideWith(

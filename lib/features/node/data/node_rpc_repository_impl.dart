@@ -39,6 +39,19 @@ class NodeRpcRepositoryImpl implements NodeRpcRepository {
         Duration(seconds: (await _client.call('uptime') as num).toInt()),
   );
 
+  /// `getrpcinfo` → `{"active_commands": [...], "logpath": "..."}`
+  /// (`floresta-rpc/src/rpc_types.rs` `GetRpcInfoRes` at `3a47993`; a
+  /// string in v0.9.1 `json_rpc/control.rs`).
+  @override
+  Future<Either<Failure, String>> getLogPath() => guardRpc(_client, () async {
+    final res = await _client.call('getrpcinfo');
+    final path = res is Map ? res['logpath'] : null;
+    if (path is! String || path.isEmpty) {
+      throw const FormatException('getrpcinfo returned no logpath');
+    }
+    return path;
+  });
+
   @override
   Future<Either<Failure, Unit>> requestStop() => guardRpc(_client, () async {
     await _client.call('stop', const [], const Duration(seconds: 5));

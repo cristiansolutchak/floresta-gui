@@ -1,41 +1,51 @@
-import 'package:floresta_desktop/app/app.dart';
-import 'package:floresta_desktop/app/licenses.dart';
-import 'package:floresta_desktop/core/build_flavor.dart';
-import 'package:floresta_desktop/core/errors/failure.dart';
-import 'package:floresta_desktop/core/logging/log_buffer.dart';
-import 'package:floresta_desktop/core/platform/host_platform.dart';
-import 'package:floresta_desktop/core/providers.dart';
-import 'package:floresta_desktop/features/console/domain/console_repository.dart';
-import 'package:floresta_desktop/features/console/presentation/console_page.dart';
-import 'package:floresta_desktop/features/installation/data/existing_node_probe.dart';
-import 'package:floresta_desktop/features/installation/domain/existing_node.dart';
-import 'package:floresta_desktop/features/installation/domain/floresta_version.dart';
-import 'package:floresta_desktop/features/installation/domain/installation.dart';
-import 'package:floresta_desktop/features/installation/presentation/installation_providers.dart';
-import 'package:floresta_desktop/features/node/data/rpc_models.dart';
-import 'package:floresta_desktop/features/node/data/swift_sync_hints.dart';
-import 'package:floresta_desktop/features/node/data/utreexo_peer_finder.dart';
-import 'package:floresta_desktop/features/node/domain/node_process_state.dart';
-import 'package:floresta_desktop/features/node/domain/node_readiness.dart';
-import 'package:floresta_desktop/features/node/domain/node_rpc_repository.dart';
-import 'package:floresta_desktop/features/node/domain/node_status.dart';
-import 'package:floresta_desktop/features/node/domain/peer.dart';
-import 'package:floresta_desktop/features/node/domain/preflight.dart';
-import 'package:floresta_desktop/features/node/domain/swift_sync.dart';
-import 'package:floresta_desktop/features/node/domain/utreexo_peer.dart';
-import 'package:floresta_desktop/features/node/presentation/node_controller.dart';
-import 'package:floresta_desktop/features/node/presentation/utreexo_peer_controller.dart';
-import 'package:floresta_desktop/features/onboarding/presentation/wizard_widgets.dart';
-import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
-import 'package:floresta_desktop/features/settings/domain/node_settings.dart';
-import 'package:floresta_desktop/features/settings/presentation/settings_controller.dart';
-import 'package:floresta_desktop/features/wallet/data/bip32_address_deriver.dart';
-import 'package:floresta_desktop/features/wallet/data/wallet_sync_engine.dart';
-import 'package:floresta_desktop/features/wallet/presentation/amount_format.dart';
-import 'package:floresta_desktop/features/wallet/presentation/wallet_controller.dart';
-import 'package:floresta_desktop/features/wallet/presentation/wallet_sync_controller.dart';
-import 'package:floresta_desktop/shared/widgets/common.dart';
-import 'package:floresta_desktop/shared/widgets/dash.dart' show DashStatRow;
+import 'dart:async';
+import 'dart:io';
+
+import 'package:floresta_gui/app/app.dart';
+import 'package:floresta_gui/app/licenses.dart';
+import 'package:floresta_gui/app/router/app_router.dart';
+import 'package:floresta_gui/core/build_flavor.dart';
+import 'package:floresta_gui/core/errors/failure.dart';
+import 'package:floresta_gui/core/logging/log_buffer.dart';
+import 'package:floresta_gui/core/platform/app_paths.dart';
+import 'package:floresta_gui/core/platform/capabilities.dart';
+import 'package:floresta_gui/core/platform/host_platform.dart';
+import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/preferences_store.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
+import 'package:floresta_gui/features/console/domain/console_repository.dart';
+import 'package:floresta_gui/features/console/presentation/console_providers.dart';
+import 'package:floresta_gui/features/installation/data/existing_node_probe.dart';
+import 'package:floresta_gui/features/installation/domain/existing_node.dart';
+import 'package:floresta_gui/features/installation/domain/floresta_version.dart';
+import 'package:floresta_gui/features/installation/domain/installation.dart';
+import 'package:floresta_gui/features/installation/presentation/installation_providers.dart';
+import 'package:floresta_gui/features/node/data/rpc_models.dart';
+import 'package:floresta_gui/features/node/data/swift_sync_hints.dart';
+import 'package:floresta_gui/features/node/data/utreexo_peer_finder.dart';
+import 'package:floresta_gui/features/node/domain/node_process_state.dart';
+import 'package:floresta_gui/features/node/domain/node_readiness.dart';
+import 'package:floresta_gui/features/node/domain/node_rpc_repository.dart';
+import 'package:floresta_gui/features/node/domain/node_status.dart';
+import 'package:floresta_gui/features/node/domain/peer.dart';
+import 'package:floresta_gui/features/node/domain/preflight.dart';
+import 'package:floresta_gui/features/node/domain/swift_sync.dart';
+import 'package:floresta_gui/features/node/domain/utreexo_peer.dart';
+import 'package:floresta_gui/features/node/presentation/node_controller.dart';
+import 'package:floresta_gui/features/node/presentation/utreexo_peer_controller.dart';
+import 'package:floresta_gui/features/onboarding/presentation/wizard_widgets.dart';
+import 'package:floresta_gui/features/settings/data/app_reset_service.dart';
+import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
+import 'package:floresta_gui/features/settings/domain/node_settings.dart';
+import 'package:floresta_gui/features/settings/presentation/reset_panel.dart';
+import 'package:floresta_gui/features/settings/presentation/settings_controller.dart';
+import 'package:floresta_gui/features/wallet/data/bip32_address_deriver.dart';
+import 'package:floresta_gui/features/wallet/data/wallet_sync_engine.dart';
+import 'package:floresta_gui/features/wallet/presentation/amount_format.dart';
+import 'package:floresta_gui/features/wallet/presentation/wallet_controller.dart';
+import 'package:floresta_gui/features/wallet/presentation/wallet_sync_controller.dart';
+import 'package:floresta_gui/shared/widgets/common.dart';
+import 'package:floresta_gui/shared/widgets/dash.dart' show DashStatRow;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -120,12 +130,12 @@ class _Harness {
       'settings.network': ?network,
       'ui.sidebarCompact': ?compactSidebar,
     });
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     await tester.pumpWidget(
       ProviderScope(
         retry: (_, _) => null,
         overrides: [
-          sharedPreferencesProvider.overrideWithValue(prefs),
+          preferencesStoreProvider.overrideWithValue(prefs),
           hostPlatformProvider.overrideWithValue(
             const HostPlatform(HostOs.macos, CpuArch.arm64),
           ),
@@ -154,6 +164,7 @@ class _Harness {
             return engine;
           }),
           // No DNS or P2P from widget tests.
+          peerProbeProvider.overrideWithValue((_, _, _) async => probeResult),
           utreexoPeerFinderProvider.overrideWithValue(
             UtreexoPeerFinder(
               rpc: rpc,
@@ -171,6 +182,25 @@ class _Harness {
 }
 
 void main() {
+  testWidgets('a server build offers no install step', (tester) async {
+    final h = _Harness()
+      ..extra.add(
+        platformCapabilitiesProvider.overrideWithValue(
+          const PlatformCapabilities(localNode: false),
+        ),
+      );
+    await h.pump(tester, onboarded: false);
+    expect(find.textContaining('Floresta comes with this app'), findsOne);
+    expect(find.textContaining('This app installs'), findsNothing);
+    expect(find.textContaining('Nothing is downloaded'), findsNothing);
+
+    // Get started skips the install step.
+    await tester.tap(find.text('Get started'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose your Bitcoin network'), findsOneWidget);
+    expect(find.text('Get Floresta'), findsNothing);
+  });
+
   testWidgets('first launch shows onboarding', (tester) async {
     await _Harness().pump(tester, onboarded: false);
     expect(find.text('Welcome to Floresta'), findsOneWidget);
@@ -209,7 +239,7 @@ void main() {
     final h = _Harness();
     await h.pump(tester, onboarded: false);
     await toWizard(tester);
-    expect(find.text('Choose a network'), findsOneWidget);
+    expect(find.text('Choose your Bitcoin network'), findsOneWidget);
     expect(find.bySemanticsLabel('Step 1 of 4: Network'), findsOneWidget);
     await tapNext(tester);
     expect(find.text('Storage'), findsWidgets);
@@ -221,6 +251,10 @@ void main() {
     await tapNext(tester);
     expect(find.textContaining('Electrum server'), findsOneWidget);
     expect(find.textContaining('Node API (RPC)'), findsOneWidget);
+    // florestad v0.10.0 needs the RPC cookie: the step must not say the
+    // RPC has no password any more.
+    expect(find.textContaining('has no password'), findsNothing);
+    expect(find.textContaining('cookie file Floresta writes'), findsOneWidget);
     expect(find.text('Always on'), findsNWidgets(2));
     expect(find.text('Remote RPC'), findsNothing);
     expect(find.text('Not offered in this version'), findsOneWidget);
@@ -233,11 +267,20 @@ void main() {
     expect(find.text('Mainnet · real bitcoin'), findsOneWidget);
     expect(find.text('Edit'), findsNWidgets(4));
 
+    // The final action names what it does: start, or only save.
+    expect(find.text('Start Floresta'), findsOneWidget);
     await tapNext(tester, 'Start Floresta now');
-    await tapNext(tester, 'Finish');
+    expect(find.text('Start Floresta'), findsNothing);
+    await tapNext(tester, 'Finish setup');
     expect(find.text('Start node'), findsOneWidget);
     expect(h.manager.starts, isEmpty);
-    final prefs = await SharedPreferences.getInstance();
+    // Services are configured but nothing listens yet: Enabled, with no
+    // endpoint; metrics were never turned on.
+    expect(find.text('Your node is stopped'), findsOneWidget);
+    expect(find.text('Enabled'), findsNWidgets(3));
+    expect(find.text('Disabled'), findsOneWidget);
+    expect(find.textContaining('tcp://'), findsNothing);
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getBool('settings.onboardingComplete'), isTrue);
   });
 
@@ -274,7 +317,7 @@ void main() {
       find.textContaining('(Assume Utreexo), history before it stays'),
       findsOneWidget,
     );
-    await tapNext(tester, 'Finish');
+    await tapNext(tester, 'Start Floresta');
     final (exe, settings) = h.manager.starts.single;
     expect(exe, _found.executablePath);
     expect(settings.network, BitcoinNetwork.bitcoin);
@@ -345,7 +388,7 @@ void main() {
     await tapNext(tester, 'Review configuration');
     await tester.tap(find.bySemanticsLabel('Edit sync'));
     await tester.pumpAndSettle();
-    expect(find.text('How the node gets to the tip of the chain.'), findsOne);
+    expect(find.text('Synchronization options'), findsOne);
     expect(find.text('History stays assumed'), findsOneWidget);
     await tapNext(tester);
     await tapNext(tester, 'Review configuration');
@@ -406,7 +449,7 @@ void main() {
     await tester.tap(use);
     await tester.pumpAndSettle();
 
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getBool('settings.useExistingNode'), isTrue);
     expect(prefs.getBool('settings.onboardingComplete'), isTrue);
     // On Overview: nothing to start here, and no "not installed" warning.
@@ -423,14 +466,14 @@ void main() {
     final h = _Harness()
       ..rpc.info = Right(RpcModels.blockchainInfo(signetAfterSnapshot));
     await h.pump(tester, network: 'signet');
-    expect(find.text('Status: SYNCING'), findsOneWidget);
-    expect(find.text('Go to Sync'), findsOneWidget);
-    await tester.tap(find.text('Go to Sync'));
+    expect(find.text('Your node is synchronizing'), findsOneWidget);
+    expect(find.text('View sync details'), findsOneWidget);
+    await tester.tap(find.text('View sync details'));
     await tester.pumpAndSettle();
-    expect(find.text('Status: SYNCING'), findsOneWidget);
+    expect(find.text('Your node is synchronizing'), findsOneWidget);
     expect(find.textContaining('leave it running in the background'), findsOne);
     // Actions that fit this page instead of a link to itself.
-    expect(find.text('Go to Sync'), findsNothing);
+    expect(find.text('View sync details'), findsNothing);
     expect(find.text('View Peers'), findsOneWidget);
   });
 
@@ -532,7 +575,7 @@ void main() {
     await tester.tap(find.byTooltip('Collapse sidebar'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Expand sidebar'), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getBool('ui.sidebarCompact'), isTrue);
     double compactWidth() => tester
         .getSize(
@@ -595,6 +638,26 @@ void main() {
     expect(install.width, welcomeWidth);
   });
 
+  testWidgets('a set-up app never reopens the wizard (browser Back, links)', (
+    tester,
+  ) async {
+    await _Harness().pump(tester);
+    final router = ProviderScope.containerOf(
+      tester.element(find.byType(MaterialApp)),
+    ).read(appRouterProvider);
+    for (final path in [
+      '/onboarding/setup',
+      '/onboarding/install',
+      '/welcome',
+    ]) {
+      router.go(path);
+      await tester.pumpAndSettle();
+      expect(router.state.matchedLocation, '/node', reason: path);
+      expect(find.text('Choose your Bitcoin network'), findsNothing);
+      expect(find.text('Welcome to Floresta'), findsNothing);
+    }
+  });
+
   testWidgets('Resetting settings brings the wizard back', (tester) async {
     await _Harness().pump(tester);
     await tester.tap(find.text('Settings').first);
@@ -607,7 +670,7 @@ void main() {
     await tester.tap(find.text('Reset settings'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome to Floresta'), findsOneWidget);
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     expect(prefs.getBool('settings.onboardingComplete'), isNull);
   });
 
@@ -632,6 +695,62 @@ void main() {
       );
       expect(button.onPressed, isNull, reason: label);
     }
+  });
+
+  testWidgets('a reset in progress shows it and blocks the other resets', (
+    tester,
+  ) async {
+    final service = _SlowResetService();
+    final h = _Harness()
+      ..extra.add(appResetServiceProvider.overrideWithValue(service));
+    await h.pump(tester);
+    await tester.tap(find.text('Settings').first);
+    await tester.pumpAndSettle();
+    final delete = find.text('Delete node data…');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete node data'));
+    await tester.pump();
+
+    // Running: the button says so and nothing else can start.
+    expect(find.text('Deleting…'), findsOneWidget);
+    expect(find.byType(CircularProgressIndicator), findsWidgets);
+    for (final label in ['Reset settings…', 'Remove Floresta…']) {
+      final button = tester.widget<OutlinedButton>(
+        find.ancestor(
+          of: find.text(label),
+          matching: find.byType(OutlinedButton),
+        ),
+      );
+      expect(button.onPressed, isNull, reason: label);
+    }
+    expect(service.deletes, 1);
+
+    service.finish.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Deleting…'), findsNothing);
+    expect(find.text('Delete node data…'), findsOneWidget);
+    expect(find.textContaining('Deleted 2 items'), findsOneWidget);
+  });
+
+  testWidgets('no node data to delete is said plainly, not as a failure', (
+    tester,
+  ) async {
+    final service = _SlowResetService()..plan = const [];
+    final h = _Harness()
+      ..extra.add(appResetServiceProvider.overrideWithValue(service));
+    await h.pump(tester);
+    await tester.tap(find.text('Settings').first);
+    await tester.pumpAndSettle();
+    final delete = find.text('Delete node data…');
+    await tester.ensureVisible(delete);
+    await tester.tap(delete);
+    await tester.pump();
+    expect(find.textContaining('There is no node data in'), findsOneWidget);
+    expect(find.text('Reset did not complete'), findsNothing);
+    expect(find.text('Delete the node data?'), findsNothing);
+    expect(service.deletes, 0);
   });
 
   testWidgets('Our node without Utreexo peers gets verified ones', (
@@ -893,10 +1012,17 @@ void main() {
       await tapNext(tester);
       await tapNext(tester, 'Review configuration');
       expect(find.textContaining('Swift Sync from the first block'), findsOne);
-      await tapNext(tester, 'Finish');
+      await tapNext(tester, 'Start Floresta');
       final (_, settings) = h.manager.starts.single;
       expect(settings.syncMethod, SyncMethod.swiftSync);
       expect(h.hints.prepared.single.syncMethod, SyncMethod.swiftSync);
+      // Swift Sync has no snapshot history to re-check: no backfill help.
+      await tester.pumpAndSettle();
+      expect(find.text('Not needed'), findsOneWidget);
+      expect(
+        find.textContaining('Backfill is separate from sync'),
+        findsNothing,
+      );
     });
 
     testWidgets('is unavailable with a florestad built without it', (
@@ -925,7 +1051,7 @@ void main() {
         await tapNext(tester);
       }
       await tapNext(tester, 'Review configuration');
-      await tapNext(tester, 'Finish');
+      await tapNext(tester, 'Start Floresta');
       expect(h.manager.starts, isEmpty);
       expect(find.textContaining('Swift Sync hints problem'), findsOneWidget);
     });
@@ -1035,6 +1161,38 @@ void main() {
     expect(find.text('Started outside this app'), findsNothing);
     expect(find.textContaining('Process 321, reconnected'), findsOneWidget);
     expect(find.text('Stop'), findsOneWidget);
+  });
+
+  testWidgets('stopping a node that still answers RPC says Stopping '
+      'everywhere, with a progress bar', (tester) async {
+    // florestad keeps answering RPC while it shuts down. Before, the banner
+    // kept saying "Your node is synchronizing" and the sidebar "Online".
+    final h = _Harness()
+      ..manager.adoptable = ProcessAdopted(321, DateTime(2026))
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester);
+    expect(find.text('Online'), findsOneWidget);
+    // The sync card has its own bar; count what the stop adds.
+    final bars = tester.widgetList(find.byType(LinearProgressIndicator)).length;
+
+    h.manager.emit(const ProcessStopping(321));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(find.text('Your node is stopping'), findsOneWidget);
+    expect(find.text('Stopping'), findsWidgets); // header tag, sidebar, banner
+    expect(find.text('Online'), findsNothing);
+    expect(find.text('Your node is synchronizing'), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNWidgets(bars + 1));
+    // Nothing to press while it shuts down.
+    expect(find.text('Stop'), findsNothing);
+    expect(find.text('Restart'), findsNothing);
+
+    h.manager.emit(const ProcessStopped(0));
+    await tester.pumpAndSettle();
+    // (The fake RPC still answers, so the page falls back to the sync
+    // wording; what matters is that the stopping state is gone.)
+    expect(find.text('Your node is stopping'), findsNothing);
   });
 
   testWidgets('sync panel separates the snapshot from own verification', (
@@ -1150,6 +1308,59 @@ void main() {
     );
   });
 
+  // A user's report (2026-11): a second Debian account saw the first
+  // account's watch-only descriptors, because its node, still running,
+  // answered on the shared 127.0.0.1 RPC port.
+  testWidgets('another account\'s node on the port is neither used nor '
+      'stopped', (tester) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()))
+      ..rpc.logPath = const Right('/home/b/.floresta/debug.log')
+      ..wallet.descriptors = const Right(['wpkh(other-account)']);
+    await h.pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FlorestaApp)),
+    );
+    final status = container.read(nodeControllerProvider);
+    expect(status.api, ApiReachability.foreign);
+    expect(status.foreignDataDir, '/home/b/.floresta');
+    expect(status.chain, isNull, reason: 'its chain is not shown either');
+    expect(find.text('Port in use'), findsWidgets);
+    expect(find.text('Started outside this app'), findsNothing);
+
+    final listed = await container.read(walletDescriptorsProvider.future);
+    expect(listed.isLeft(), isTrue, reason: 'its descriptors are not listed');
+
+    final stopped = await container
+        .read(nodeControllerProvider.notifier)
+        .stop();
+    expect(stopped.isLeft(), isTrue);
+    expect(h.rpc.stopRequests, 0, reason: 'no stop RPC reaches it');
+    final started = await container
+        .read(nodeControllerProvider.notifier)
+        .start();
+    expect(started.isLeft(), isTrue);
+    expect(h.manager.starts, isEmpty);
+  });
+
+  testWidgets('a node that writes to this user\'s data folder is used', (
+    tester,
+  ) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()))
+      // Mainnet default for HOME=/Users/a.
+      ..rpc.logPath = const Right('/Users/a/.floresta/debug.log');
+    await h.pump(tester);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(FlorestaApp)),
+    );
+    expect(
+      container.read(nodeControllerProvider).api,
+      ApiReachability.reachable,
+    );
+    expect(find.text('Started outside this app'), findsOneWidget);
+  });
+
   testWidgets('shows sync state from the node API', (tester) async {
     final h = _Harness()
       ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
@@ -1202,7 +1413,7 @@ void main() {
     }
     // Descriptors are masked until revealed.
     expect(find.textContaining(FakeKeys.xpub), findsNothing);
-    expect(find.text('127.0.0.1:50001'), findsOneWidget); // mainnet default
+    expect(find.text('127.0.0.1:50001:t'), findsOneWidget); // mainnet default
   });
 
   testWidgets('A synced wallet shows Core\'s balance, addresses '
@@ -1281,6 +1492,31 @@ void main() {
     expect(find.textContaining('Wallet 1'), findsWidgets);
   });
 
+  // A user had to convert their Electrum zpub to an xpub by hand (2026-11).
+  testWidgets('importing a bare zpub watches its native SegWit branches', (
+    tester,
+  ) async {
+    // BIP-84 test vector, account 0 (public key only).
+    const zpub =
+        'zpub6rFR7y4Q2AijBEqTUquhVz398htDFrtymD9xYYfG1m4wAcvPhXNfE3EfH1r1ADqtfSdVCToUG868RvUUkgDKf31mGDtKsAYz2oz2AGutZYs';
+    const xpub =
+        'xpub6CatWdiZiodmUeTDp8LT5or8nmbKNcuyvz7WyksVFkKB4RHwCD3XyuvPEbvqAQY3rAPshWcMLoP2fMFMKHPJ4ZeZXYVUhLv1VMrjPC7PW6V';
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester);
+    await tester.tap(find.text('Wallet'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Add descriptor'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Descriptor'), zpub);
+    await tester.tap(find.text('Add'));
+    await tester.pumpAndSettle();
+    expect(h.wallet.loaded, hasLength(2));
+    expect(h.wallet.loaded[0], startsWith('wpkh($xpub/0/*)#'));
+    expect(h.wallet.loaded[1], startsWith('wpkh($xpub/1/*)#'));
+    expect(h.wallet.loaded.join(), isNot(contains('zpub')));
+  });
+
   Future<void> addWallet(WidgetTester tester, {required String name}) async {
     await tester.tap(find.text('Add descriptor'));
     await tester.pumpAndSettle();
@@ -1338,7 +1574,7 @@ void main() {
     expect(find.textContaining('Savings'), findsNothing);
 
     // Stored by account id only: no descriptor or key in preferences.
-    final prefs = await SharedPreferences.getInstance();
+    final prefs = SharedPreferencesStore(await SharedPreferences.getInstance());
     final stored = prefs.getString('wallet.labels')!;
     expect(stored, contains('Cold storage'));
     expect(stored, isNot(contains('pub')));
@@ -1466,9 +1702,14 @@ void main() {
 
     // Banner and Syncing card. 296 870 is the signet snapshot, so nothing
     // after it is verified yet: 0.0 %, not florestad's 90.56 % "progress".
-    expect(find.text('Status: SYNCING'), findsOneWidget);
+    expect(find.text('Your node is synchronizing'), findsOneWidget);
     expect(find.text('Phase: Blocks'), findsOneWidget);
     expect(find.text('0.0%'), findsOneWidget);
+    // The percentage says what it counts, on screen.
+    expect(
+      find.text('Blocks after the Utreexo snapshot verified by this node'),
+      findsOneWidget,
+    );
     expect(find.textContaining('90.5'), findsNothing);
     expect(find.text('Current Height'), findsOneWidget);
     expect(find.text('296,870'), findsOneWidget);
@@ -1479,16 +1720,27 @@ void main() {
     expect(find.text('Mode: ON (recommended on desktop)'), findsOneWidget);
     expect(find.text('Running'), findsWidgets);
     expect(find.textContaining('does not report how far'), findsOneWidget);
+    expect(find.textContaining('Backfill is separate from sync'), findsOne);
 
     // Peers and services.
     expect(find.text('2 Connected'), findsOneWidget);
     expect(find.text('v2: 1  •  v1: 1'), findsOneWidget);
     expect(find.text('Ready tcp://127.0.0.1:60001'), findsOneWidget);
     expect(find.text('Metrics (Prometheus)'), findsOneWidget);
+    // Never turned on by this app: Disabled, not a vague "Off".
+    expect(find.text('Disabled'), findsOneWidget);
 
     await tester.tap(find.text('Copy Endpoint'));
     await tester.pump();
     expect(copied, 'tcp://127.0.0.1:60001');
+    await tester.pumpAndSettle();
+    // The Electrum wallet takes neither form above; the message names its own.
+    expect(
+      find.textContaining('In the Electrum wallet, enter 127.0.0.1:60001:t'),
+      findsOneWidget,
+    );
+    // Let the two-line message go before tapping what it covers.
+    await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
 
     await tester.ensureVisible(find.text('View Peers'));
@@ -1577,6 +1829,102 @@ void main() {
     }
   });
 
+  // Regression: a tester typed the console's tcp:// URL, then a bare
+  // host:port, into Electrum, which reads the latter as SSL (2026-12-11).
+  testWidgets('the Electrum wallet server is shown with its ":t"', (
+    tester,
+  ) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String?;
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester);
+
+    await tester.tap(find.text('Electrum').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('enter 127.0.0.1:50001:t'), findsOneWidget);
+    await tester.tap(find.text('Copy for Electrum'));
+    await tester.pumpAndSettle();
+    expect(copied, '127.0.0.1:50001:t');
+
+    await tester.tap(find.text('Wallet').first);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Connect a wallet'));
+    expect(find.text('127.0.0.1:50001:t'), findsOneWidget);
+    expect(
+      find.text('electrum --oneserver --server 127.0.0.1:50001:t'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Keep the ":t" at the end'), findsOneWidget);
+    expect(find.textContaining('URL 127.0.0.1, port 50001'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a phone gets a bottom bar and a More menu, not the sidebar', (
+    tester,
+  ) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(blockchainInfoJson()));
+    await h.pump(tester, size: const Size(390, 844));
+    expect(tester.takeException(), isNull);
+    // No sidebar, no desktop header actions.
+    expect(find.byTooltip('Collapse sidebar'), findsNothing);
+    expect(find.text('Copy Endpoint'), findsNothing);
+    // Four sections in the bar, the rest under More.
+    for (final item in ['Overview', 'Sync', 'Peers', 'Wallet', 'More']) {
+      expect(find.text(item).hitTestable(), findsWidgets, reason: item);
+    }
+    expect(find.text('RPC Console'), findsNothing);
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    for (final item in [
+      'RPC Console',
+      'Electrum',
+      'Logs',
+      'Settings',
+      'Help',
+      'Copy Endpoint',
+    ]) {
+      expect(find.text(item).hitTestable(), findsWidgets, reason: item);
+    }
+    // "Logs" is also a button on the Overview page; the menu's is the last.
+    await tester.tap(find.text('Logs').last);
+    await tester.pumpAndSettle();
+    expect(find.text('System Logs'), findsOneWidget);
+    // The sheet closed on the way.
+    expect(find.text('RPC Console'), findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Every screen fits a phone without overflowing.
+    for (final item in ['Overview', 'Sync', 'Peers', 'Wallet']) {
+      await tester.tap(find.text(item).last);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: item);
+    }
+    for (final item in ['RPC Console', 'Electrum', 'Settings', 'Help']) {
+      await tester.tap(find.text('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(item));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: item);
+    }
+  });
+
   testWidgets('Add Peer refuses host names and sends addnode for an IP', (
     tester,
   ) async {
@@ -1601,6 +1949,86 @@ void main() {
       AddNodeCommand.add,
       false,
     ));
+  });
+
+  // Regression: a tester added every Utreexo node listed on Bitnodes by hand
+  // while ~1 700 blocks behind; the limited ones, kept as manual peers, held
+  // sync up until a restart cleared them (mainnet 2026-12-13).
+  testWidgets('Add Peer asks before a Utreexo peer that keeps only recent '
+      'blocks while the node is far behind', (tester) async {
+    Peer core(int id) => Peer(
+      id: id,
+      address: '10.0.0.$id:8333',
+      userAgent: '/Satoshi:31.1.0/',
+      inbound: false,
+      kind: 'regular',
+      state: 'Ready',
+      transport: 'V2',
+      initialHeight: 979728,
+      services: const ['NETWORK', 'WITNESS'],
+    );
+    final h = _Harness()
+      ..probeResult = const PeerProbe(
+        protocolVersion: 70016,
+        services: 0x1c08, // /Ghost:2.1.3/ on 2026-12-13
+        userAgent: '/Ghost:2.1.3/',
+        height: 979728,
+      )
+      ..rpc.info = Right(
+        RpcModels.blockchainInfo(
+          blockchainInfoJson(
+            chain: 'bitcoin',
+            blocks: 977983,
+            headers: 979728,
+            ibd: true,
+          ),
+        ),
+      )
+      ..rpc.peers = [core(1), core(2), core(3)];
+    await h.pump(tester);
+    await tester.tap(find.text('Peers').first);
+    await tester.pumpAndSettle();
+
+    Future<void> add(String address) async {
+      await tester.tap(find.text('Add Peer'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), address);
+      await tester.tap(find.text('Connect'));
+      await tester.pumpAndSettle();
+    }
+
+    List<String> added() => [for (final c in h.rpc.addNodeCalls) c.$1];
+
+    await add('209.50.50.67:8333');
+    expect(find.text('This peer keeps only recent blocks'), findsOneWidget);
+    expect(find.textContaining('about 1,745 blocks behind'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(added(), isNot(contains('209.50.50.67:8333')));
+
+    await add('209.50.50.67:8333');
+    await tester.tap(find.text('Add Anyway'));
+    await tester.pumpAndSettle();
+    expect(added(), contains('209.50.50.67:8333'));
+
+    // An archive node goes in without a question.
+    h.probeResult = const PeerProbe(
+      protocolVersion: 70016,
+      services: 0x3c0d,
+      userAgent: '/btcwire:0.5.0/utreexod:0.6.0/',
+      height: 979728,
+    );
+    await add('91.98.226.36:8335');
+    expect(find.text('This peer keeps only recent blocks'), findsNothing);
+    expect(added(), contains('91.98.226.36:8335'));
+
+    // A peer that does not answer the handshake is asked about too.
+    h.probeResult = const PeerProbe.failed(noVersionReply);
+    await add('194.163.132.180:8333');
+    expect(find.text('Could not check this peer'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(added(), isNot(contains('194.163.132.180:8333')));
   });
 
   testWidgets('RPC console runs templates and guards risky calls', (
@@ -1790,11 +2218,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Licences'));
     await tester.pumpAndSettle();
-    for (final name in [
-      'Floresta Desktop',
-      'florestad (Floresta)',
-      'Space Grotesk',
-    ]) {
+    for (final name in ['Floresta', 'florestad (Floresta)', 'Space Grotesk']) {
       expect(find.text(name), findsWidgets, reason: name);
     }
   });
@@ -1858,4 +2282,35 @@ class _FakeConsole implements ConsoleRepository {
     String method,
     List<Object?> params,
   ) async => Right(answer(method, params));
+}
+
+/// Reset service whose node-data delete waits for [finish], with a managed
+/// Floresta to remove, so a test can look at the panel mid-reset.
+class _SlowResetService extends AppResetService {
+  _SlowResetService()
+    : super(prefs: _UnusedPrefs(), paths: AppPaths(Directory.systemTemp));
+
+  final finish = Completer<void>();
+  List<String> plan = const ['chaindata', 'db'];
+  int deletes = 0;
+
+  @override
+  List<FileSystemEntity> get managedFloresta => [Directory.systemTemp];
+
+  @override
+  Either<Failure, List<String>> chainDataIn(String dataDir) => Right(plan);
+
+  @override
+  Future<Either<Failure, List<String>>> deleteChainData(String dataDir) async {
+    deletes++;
+    await finish.future;
+    return Right(plan);
+  }
+}
+
+/// The slow reset service never touches preferences.
+class _UnusedPrefs implements PreferencesStore {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('not used');
 }

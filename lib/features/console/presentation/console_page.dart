@@ -8,22 +8,12 @@ import '../../../core/errors/failure.dart';
 import '../../../core/security/sensitive_data.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/dash.dart';
+import '../../node/domain/node_ownership.dart';
+import '../../node/domain/node_status.dart';
 import '../../node/presentation/node_controller.dart';
 import '../../settings/presentation/settings_controller.dart';
-import '../data/console_repositories.dart';
-import '../domain/console_repository.dart';
 import '../domain/console_template.dart';
-
-final rpcConsoleRepositoryProvider = Provider<ConsoleRepository>(
-  (ref) => RpcConsoleRepository(ref.watch(rpcClientProvider)),
-);
-
-final electrumConsoleRepositoryProvider = Provider<ConsoleRepository>((ref) {
-  final port = ref.watch(
-    settingsControllerProvider.select((s) => s.electrumPort),
-  );
-  return ElectrumConsoleRepository(host: '127.0.0.1', port: port);
-});
+import 'console_providers.dart';
 
 /// The RPC and Electrum consoles: templates, a request editor and the node's raw answer.
 class ConsolePage extends ConsumerStatefulWidget {
@@ -108,6 +98,23 @@ class _ConsolePageState extends ConsumerState<ConsolePage> {
       );
       return;
     }
+    // Another account's node answers on the shared port: neither read its
+    // wallets nor control it from here.
+    final node = ref.read(nodeControllerProvider);
+    if (node.api == ApiReachability.foreign && !node.process.isActive) {
+      setState(
+        () => _answer = _Error(
+          ProcessStateFailure(
+            NodeOwnership.foreignMessage(
+              dataDir: node.foreignDataDir,
+              port: ref.read(settingsControllerProvider).effectiveRpcPort,
+            ),
+          ),
+          Duration.zero,
+        ),
+      );
+      return;
+    }
     final params = parseParams(_params.text);
     if (params case Left(value: final error)) {
       setState(() => _answer = _Error(ValidationFailure(error), Duration.zero));
@@ -145,6 +152,11 @@ class _ConsolePageState extends ConsumerState<ConsolePage> {
     final repo = ref.watch(
       _rpc ? rpcConsoleRepositoryProvider : electrumConsoleRepositoryProvider,
     );
+    // The console's own URL is not what the Electrum wallet accepts, so the
+    // page names the form that is.
+    final walletServer = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumWalletServer),
+    );
     return DashPage(
       children: [
         DashPageHeader(
@@ -152,13 +164,34 @@ class _ConsolePageState extends ConsumerState<ConsolePage> {
           title: _rpc ? 'RPC Call Console' : 'Electrum Console',
           tag: _rpc ? const DashTag('Advanced') : null,
           subtitle: repo.endpoint,
+          actions: [
+            if (!_rpc)
+              DashButton(
+                'Copy for Electrum',
+                height: 32,
+                asset: DashIcons.copy,
+                style: DashButtonStyle.secondary,
+                tooltip:
+                    'Copy $walletServer, the server to enter in the '
+                    'Electrum wallet',
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: walletServer));
+                  if (context.mounted) {
+                    showMessage(context, 'Copied $walletServer');
+                  }
+                },
+              ),
+          ],
           help: _rpc
               ? 'Some RPCs can modify node state (e.g. stop, addnode). '
                     'Ensure you know what a command does before running it. '
                     'Start with read-only commands.'
               : 'Requests go to the Electrum server of your own node. The '
                     'templates only read data; broadcasting a transaction '
-                    'asks first.',
+                    'asks first. To connect the Electrum wallet, enter '
+                    '$walletServer as its server (the ":t" means plain TCP). '
+                    'Wallet → Connect a wallet has the steps for Electrum '
+                    'and Sparrow.',
         ),
         const SizedBox(height: 24),
         if (_rpc) ...[

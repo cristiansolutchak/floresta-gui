@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../../../core/app_version.dart';
 import '../../../core/logging/log_buffer.dart';
@@ -21,7 +21,7 @@ final diagnosticsRowsProvider = Provider<List<(String, String)>>((ref) {
   );
   return [
     ('App version', appVersionText),
-    ('Platform', platform.label),
+    ('Platform', ref.watch(hostDescriptionProvider)),
     (
       'Floresta',
       detection == null
@@ -58,7 +58,7 @@ String diagnosticsFileText({
   required List<String> lines,
   required DateTime now,
 }) => [
-  'Floresta Desktop diagnostics (${now.toIso8601String()})',
+  'Floresta diagnostics (${now.toIso8601String()})',
   'No wallet data. Extended keys in the log are redacted.',
   '',
   report,

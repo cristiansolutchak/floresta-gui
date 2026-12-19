@@ -1,0 +1,8 @@
+# Umbrel community app store. Add this repository's URL in umbrelOS
+# (App Store, Community App Stores) to install the app in ./floresta.
+#
+# umbrelOS clones the default branch and reads this file and every
+# */umbrel-app.yml from the repository root, and installs an app from the
+# folder named after its id, which must start with this store's id.
+id: "floresta"
+name: "Floresta"

@@ -13,33 +13,60 @@ import '../../node/presentation/node_controller.dart';
 import '../../settings/domain/bitcoin_network.dart';
 import '../../settings/presentation/settings_controller.dart';
 import '../domain/address_activity.dart';
+import '../domain/filter_download.dart';
 import '../domain/wallet_account.dart';
 import '../domain/wallet_labels.dart';
 import '../domain/wallet_state.dart';
 import '../domain/watched_list.dart';
 import 'amount_format.dart';
+import 'filter_download_controller.dart';
 import 'wallet_controller.dart';
 import 'wallet_rescan_controller.dart';
 import 'wallet_sync_controller.dart';
 
-/// Scheduled, started or abandoned rescans.
+/// "block 512,000 of 977,118 (8%)", from the node's own log.
+String _filterProgress(FilterDownloadStatus f) {
+  final last = f.progress.lastHeight;
+  final tip = f.chainHeight;
+  if (last == null || tip == null) return '';
+  final pct = switch (f.fraction) {
+    final v? => ' (${(v * 100).floor()}%)',
+    null => '',
+  };
+  return 'Block ${formatInt(last)} of ${formatInt(tip)}$pct.';
+}
+
+/// Scheduled, started or abandoned rescans, and the filter download they
+/// depend on.
 class _RescanNotice extends ConsumerWidget {
   const _RescanNotice();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = ref.watch(walletRescanProvider);
+    final filters = ref.watch(filterDownloadStatusProvider);
     final from = r.from == null
         ? 'the start of the block filters'
         : 'block ${r.from}';
+    final waiting = switch (r.filterWait) {
+      FilterWait.none =>
+        'It starts automatically once the node has been synced for a '
+            'minute.',
+      FilterWait.downloading =>
+        'It waits until the node has downloaded its block filters, because '
+            'a rescan before that would miss transactions. '
+            '${_filterProgress(filters)}',
+      FilterWait.notStarted =>
+        'The chain is synced, but the node has not started downloading '
+            'block filters yet. The rescan waits for them, for up to an '
+            'hour, so it does not miss transactions.',
+    };
     final Widget? notice = r.owed
         ? Notice(
             tone: Tone.info,
             icon: Icons.schedule,
             title: 'Rescan scheduled',
-            message:
-                'Searches from $from. It starts automatically once the node '
-                'has been synced for a minute.',
+            message: 'Searches from $from. $waiting',
             action: TextButton(
               onPressed: () => ref.read(walletRescanProvider.notifier).cancel(),
               child: const Text('Cancel'),
@@ -51,14 +78,24 @@ class _RescanNotice extends ConsumerWidget {
             title: 'Rescan not started',
             message: r.gaveUp!,
           )
+        : filters.downloading
+        ? Notice(
+            tone: Tone.info,
+            icon: Icons.downloading,
+            title: 'Downloading block filters',
+            message:
+                'The wallet finds its transactions with these filters. '
+                'Until they reach the chain tip, balances and history can be '
+                'incomplete. ${_filterProgress(filters)}',
+          )
         : r.startedAt != null
         ? Notice(
             tone: Tone.info,
             title: 'Rescan running in the background',
             message:
                 'Started at ${TimeOfDay.fromDateTime(r.startedAt!).format(context)}. '
-                'Floresta 0.9.1 does not report its progress; transactions '
-                'appear as they are found.',
+                'Floresta does not report its progress; transactions appear '
+                'as they are found.',
           )
         : null;
     if (notice == null) return const SizedBox.shrink();
@@ -237,10 +274,13 @@ class _WalletPageState extends ConsumerState<WalletPage> {
         ref.read(nodeReadinessProvider).stage == ReadinessStage.ready;
     showMessage(
       context,
-      synced
-          ? 'Rescan scheduled. It starts within a minute.'
-          : 'Rescan scheduled. It starts automatically once the node has '
-                'synced.',
+      !synced
+          ? 'Rescan scheduled. It starts automatically once the node has '
+                'synced.'
+          : ref.read(filterDownloadStatusProvider).downloading
+          ? 'Rescan scheduled. It starts once the node has downloaded its '
+                'block filters.'
+          : 'Rescan scheduled. It starts within a minute.',
     );
   }
 }
@@ -556,8 +596,10 @@ class _ImportDescriptorDialogState
           children: [
             const Text(
               'Paste a public output descriptor exported from your wallet, '
-              'for example wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*). '
-              'Floresta tracks the first 100 addresses of each keychain.',
+              'for example wpkh([fingerprint/84h/0h/0h]xpub…/<0;1>/*), or '
+              'the zpub or ypub your wallet shows (Electrum: Wallet → '
+              'Information). Floresta tracks the first 100 addresses of each '
+              'keychain.',
             ),
             const SizedBox(height: 14),
             TextField(
@@ -795,7 +837,7 @@ class _SourcesPanel extends ConsumerWidget {
                 child: CircularProgressIndicator(strokeWidth: 2),
               ),
               SizedBox(width: 12),
-              Text('Checking which wallets the node watches…'),
+              Expanded(child: Text('Checking which wallets the node watches…')),
             ],
           ),
         ),
@@ -1177,8 +1219,22 @@ class _ExternalWalletsPanel extends ConsumerWidget {
     final network = ref.watch(
       settingsControllerProvider.select((s) => s.network),
     );
-    final address = ref.watch(
-      settingsControllerProvider.select((s) => s.electrumAddress),
+    final port = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumPort),
+    );
+    final server = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumWalletServer),
+    );
+    final flag = _electrumNetworkFlag(network);
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Semantics(
+        header: true,
+        child: Text(
+          text,
+          style: context.text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      ),
     );
     return Panel(
       title: 'Connect a wallet',
@@ -1186,34 +1242,78 @@ class _ExternalWalletsPanel extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            'Floresta runs an Electrum server for wallets on this computer. '
-            'It only knows about wallets whose descriptors you added above.',
+            'Floresta runs an Electrum server for wallets on this computer, '
+            'over plain TCP (no SSL). It only knows about wallets whose '
+            'descriptors you added above.',
             style: context.text.bodySmall,
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: KeyValueRow(
-                  'Electrum server (TCP)',
-                  address,
-                  mono: true,
-                ),
-              ),
-              CopyButton(text: address),
-            ],
-          ),
-          const KeyValueRow(
-            'Sparrow',
-            'Settings → Server → Private Electrum, then enter the address '
-                'above with SSL off.',
-          ),
-          if (_electrumNetworkFlag(network) case final flag?)
-            KeyValueRow(
-              'Electrum',
-              'electrum $flag--oneserver --server $address:t',
-              mono: true,
+          if (flag != null) ...[
+            const SizedBox(height: 16),
+            heading('Electrum'),
+            Text(
+              flag.isEmpty
+                  ? 'Open Tools → Network, turn off automatic server '
+                        'selection and enter this server:'
+                  : 'Electrum has to run in ${network.label} mode: start '
+                        'it with the command below, which also picks this '
+                        'server:',
+              style: context.text.bodySmall,
             ),
+            const SizedBox(height: 6),
+            _ServerValue(server, tooltip: 'Copy the server for Electrum'),
+            const SizedBox(height: 6),
+            Text(
+              'Keep the ":t" at the end: it tells Electrum to use plain TCP. '
+              'Without it Electrum tries SSL and cannot connect.',
+              style: context.text.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            CommandBlock('electrum $flag--oneserver --server $server'),
+          ],
+          const SizedBox(height: 16),
+          heading('Sparrow'),
+          Text(
+            'Settings → Server → Private Electrum: URL 127.0.0.1, port '
+            '$port, with SSL off.',
+            style: context.text.bodySmall,
+          ),
+          const SizedBox(height: 16),
+          heading('Other wallets'),
+          KeyValueRow('Host', '127.0.0.1', mono: true),
+          KeyValueRow('Port', '$port (TCP, SSL off)', mono: true),
+        ],
+      ),
+    );
+  }
+}
+
+/// One value a wallet needs, large enough to read and copy at a glance.
+class _ServerValue extends StatelessWidget {
+  const _ServerValue(this.value, {required this.tooltip});
+  final String value;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
+      decoration: BoxDecoration(
+        color: context.colors.sidebar,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: context.colors.border),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: SelectableText(
+              value,
+              style: monoStyle(
+                context,
+                size: 18,
+              ).copyWith(fontWeight: FontWeight.w600),
+            ),
+          ),
+          CopyButton(text: value, tooltip: tooltip),
         ],
       ),
     );

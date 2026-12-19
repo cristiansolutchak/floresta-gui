@@ -27,6 +27,26 @@ class FlorestaVersion extends Equatable implements Comparable<FlorestaVersion> {
   final bool dirty;
   final String? raw;
 
+  Map<String, Object?> toJson() => {
+    'major': major,
+    'minor': minor,
+    'patch': patch,
+    'commitsSinceTag': commitsSinceTag,
+    'commit': commit,
+    'dirty': dirty,
+    'raw': raw,
+  };
+
+  static FlorestaVersion fromJson(Map<String, Object?> j) => FlorestaVersion(
+    (j['major']! as num).toInt(),
+    (j['minor']! as num).toInt(),
+    (j['patch']! as num).toInt(),
+    commitsSinceTag: (j['commitsSinceTag'] as num?)?.toInt() ?? 0,
+    commit: j['commit'] as String?,
+    dirty: j['dirty'] == true,
+    raw: j['raw'] as String?,
+  );
+
   /// Oldest version whose RPC surface this app was written against
   /// (`v0.9.x`, the latest release on 2026-10-24).
   static const minimumSupported = FlorestaVersion(0, 9, 0);

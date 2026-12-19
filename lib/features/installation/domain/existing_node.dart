@@ -16,7 +16,8 @@ class PublishedPort extends Equatable {
   final int containerPort;
 
   /// Published on every interface, so other computers on the network can
-  /// reach it. florestad's RPC has no password, so this matters.
+  /// reach it. florestad's RPC can stop the node (and v0.9.x has no login),
+  /// so this matters.
   bool get onAllInterfaces =>
       hostAddress == '0.0.0.0' || hostAddress == '::' || hostAddress.isEmpty;
 

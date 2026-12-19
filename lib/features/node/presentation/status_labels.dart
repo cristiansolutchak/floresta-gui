@@ -53,8 +53,17 @@ abstract final class StatusLabels {
   /// ("Syncing", "Synced"). Derived from the same readiness as every other
   /// label.
   static StatusLabel short(NodeReadiness r, NodeStatus s) {
+    // A stop in progress wins over everything else: florestad keeps
+    // answering RPC for seconds while it shuts down, and the readiness of
+    // that last answer would still say "Syncing".
+    if (s.process is ProcessStopping) {
+      return (label: 'Stopping', caption: null, tone: Tone.warning);
+    }
     if (s.preparing) {
       return (label: 'Preparing', caption: null, tone: Tone.warning);
+    }
+    if (s.api == ApiReachability.foreign && !s.process.isActive) {
+      return (label: 'Port in use', caption: null, tone: Tone.warning);
     }
     if (s.api != ApiReachability.reachable) {
       return switch (s.process) {
@@ -148,6 +157,11 @@ abstract final class StatusLabels {
       label: 'Not reachable',
       caption: null,
       tone: Tone.neutral,
+    ),
+    ApiReachability.foreign => (
+      label: 'Another node',
+      caption: 'Answers on this port with a different data folder; not used.',
+      tone: Tone.warning,
     ),
   };
 

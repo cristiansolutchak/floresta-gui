@@ -44,6 +44,40 @@ class MainFlutterWindow: NSWindow {
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
+    // The app draws its own top bar under the transparent title bar, so a
+    // double-click there comes to Flutter, which passes it on here
+    // (lib/app/shell/window_chrome.dart, TitleBarArea).
+    let window = FlutterMethodChannel(
+      name: "floresta/window",
+      binaryMessenger: flutterViewController.engine.binaryMessenger)
+    window.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else { return result(nil) }
+      switch call.method {
+      case "titleBarDoubleClick":
+        self.titleBarDoubleClick()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
     super.awakeFromNib()
+  }
+
+  /// What a double-click on a title bar does on this Mac: System Settings >
+  /// Desktop & Dock > "Double-click a window's title bar to" (zoom, fill,
+  /// minimise or do nothing). Zoom when the setting was never changed.
+  private func titleBarDoubleClick() {
+    let defaults = UserDefaults.standard
+    switch defaults.string(forKey: "AppleActionOnDoubleClick") {
+    case "Minimize":
+      miniaturize(nil)
+    case "None":
+      break
+    case nil where defaults.bool(forKey: "AppleMiniaturizeOnDoubleClick"):
+      miniaturize(nil)
+    default:
+      zoom(nil)
+    }
   }
 }

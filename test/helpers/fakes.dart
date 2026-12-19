@@ -1,24 +1,24 @@
 import 'dart:async';
 
-import 'package:floresta_desktop/core/errors/failure.dart';
-import 'package:floresta_desktop/core/logging/log_buffer.dart';
-import 'package:floresta_desktop/features/installation/domain/installation.dart';
-import 'package:floresta_desktop/features/installation/domain/installation_repository.dart';
-import 'package:floresta_desktop/features/node/data/electrum_probe.dart';
-import 'package:floresta_desktop/features/node/data/preflight_probe.dart';
-import 'package:floresta_desktop/features/node/data/swift_sync_hints.dart';
-import 'package:floresta_desktop/features/node/domain/blockchain_info.dart';
-import 'package:floresta_desktop/features/node/domain/node_process_manager.dart';
-import 'package:floresta_desktop/features/node/domain/node_process_state.dart';
-import 'package:floresta_desktop/features/node/domain/node_readiness.dart';
-import 'package:floresta_desktop/features/node/domain/node_rpc_repository.dart';
-import 'package:floresta_desktop/features/node/domain/peer.dart';
-import 'package:floresta_desktop/features/node/domain/preflight.dart';
-import 'package:floresta_desktop/features/node/domain/swift_sync.dart';
-import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
-import 'package:floresta_desktop/features/settings/domain/node_settings.dart';
-import 'package:floresta_desktop/features/wallet/domain/descriptor_input.dart';
-import 'package:floresta_desktop/features/wallet/domain/wallet_repository.dart';
+import 'package:floresta_gui/core/errors/failure.dart';
+import 'package:floresta_gui/core/logging/log_buffer.dart';
+import 'package:floresta_gui/features/installation/domain/installation.dart';
+import 'package:floresta_gui/features/installation/domain/installation_repository.dart';
+import 'package:floresta_gui/features/node/data/electrum_probe.dart';
+import 'package:floresta_gui/features/node/data/preflight_probe.dart';
+import 'package:floresta_gui/features/node/data/swift_sync_hints.dart';
+import 'package:floresta_gui/features/node/domain/blockchain_info.dart';
+import 'package:floresta_gui/features/node/domain/node_process_manager.dart';
+import 'package:floresta_gui/features/node/domain/node_process_state.dart';
+import 'package:floresta_gui/features/node/domain/node_readiness.dart';
+import 'package:floresta_gui/features/node/domain/node_rpc_repository.dart';
+import 'package:floresta_gui/features/node/domain/peer.dart';
+import 'package:floresta_gui/features/node/domain/preflight.dart';
+import 'package:floresta_gui/features/node/domain/swift_sync.dart';
+import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
+import 'package:floresta_gui/features/settings/domain/node_settings.dart';
+import 'package:floresta_gui/features/wallet/domain/descriptor_input.dart';
+import 'package:floresta_gui/features/wallet/domain/wallet_repository.dart';
 import 'package:fpdart/fpdart.dart';
 
 class FakeInstallationRepository implements InstallationRepository {
@@ -83,6 +83,15 @@ class FakeNodeRpcRepository implements NodeRpcRepository {
     stopRequests++;
     return const Right(unit);
   }
+
+  /// `getrpcinfo`'s `logpath`. Unknown by default, so a node that answers
+  /// is used as before unless a test sets where it writes.
+  Either<Failure, String> logPath = const Left(
+    RpcUnreachableFailure('127.0.0.1:38332'),
+  );
+
+  @override
+  Future<Either<Failure, String>> getLogPath() async => logPath;
 }
 
 class FakeProcessManager implements NodeProcessManager {
@@ -106,8 +115,13 @@ class FakeProcessManager implements NodeProcessManager {
   /// Daemon output the app shows (Logs screen).
   @override
   List<LogLine> logs = const [];
+  final _lines = StreamController<LogLine>.broadcast();
   @override
-  Stream<LogLine> get logLines => const Stream.empty();
+  Stream<LogLine> get logLines => _lines.stream;
+
+  /// One line of daemon output, as florestad would print it.
+  void emitLine(String text) =>
+      _lines.add(LogLine(DateTime(2026), LogSource.stdout, text));
 
   @override
   Future<Either<Failure, Unit>> start({
@@ -137,7 +151,10 @@ class FakeProcessManager implements NodeProcessManager {
   }
 
   @override
-  Future<void> dispose() => _states.close();
+  Future<void> dispose() async {
+    await _states.close();
+    await _lines.close();
+  }
 }
 
 /// Returns scripted facts instead of probing this machine.

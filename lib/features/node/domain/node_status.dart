@@ -8,7 +8,16 @@ import 'peer.dart';
 import 'preflight.dart';
 import 'swift_sync.dart';
 
-enum ApiReachability { unknown, reachable, unreachable }
+enum ApiReachability {
+  unknown,
+  reachable,
+  unreachable,
+
+  /// A Floresta node answers on the port, but it writes to a data folder
+  /// this user did not configure (see `NodeOwnership`): most likely another
+  /// account's node. It is not used, shown or stopped.
+  foreign,
+}
 
 /// Everything the UI shows about the node.
 ///
@@ -34,7 +43,12 @@ class NodeStatus extends Equatable {
     this.disk,
     this.swiftSync = const SwiftSyncProgress(),
     this.hintsDownload,
+    this.foreignDataDir,
   });
+
+  /// The data folder the node on the port reports, while [api] is
+  /// [ApiReachability.foreign]; null otherwise.
+  final String? foreignDataDir;
 
   /// Swift Sync as our node's output tells it (no RPC reports it).
   final SwiftSyncProgress swiftSync;
@@ -70,8 +84,12 @@ class NodeStatus extends Equatable {
   bool get isExternallyManaged =>
       !process.isActive && api == ApiReachability.reachable;
 
+  /// Not while any node holds the port: a second one could not bind it.
   bool get canStart =>
-      !process.isActive && api != ApiReachability.reachable && !preparing;
+      !process.isActive &&
+      api != ApiReachability.reachable &&
+      api != ApiReachability.foreign &&
+      !preparing;
 
   bool get canStop =>
       process is ProcessRunning ||
@@ -96,8 +114,13 @@ class NodeStatus extends Equatable {
     SwiftSyncProgress? swiftSync,
     int? hintsDownload,
     bool clearHintsDownload = false,
+    String? foreignDataDir,
   }) {
+    final nextApi = api ?? this.api;
     return NodeStatus(
+      foreignDataDir: nextApi == ApiReachability.foreign
+          ? foreignDataDir ?? this.foreignDataDir
+          : null,
       process: process ?? this.process,
       api: api ?? this.api,
       chain: clearChain ? null : chain ?? this.chain,
@@ -133,5 +156,6 @@ class NodeStatus extends Equatable {
     disk,
     swiftSync,
     hintsDownload,
+    foreignDataDir,
   ];
 }

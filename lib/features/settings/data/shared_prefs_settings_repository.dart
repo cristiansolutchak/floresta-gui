@@ -1,7 +1,7 @@
 import 'package:fpdart/fpdart.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/errors/failure.dart';
+import '../../../core/storage/preferences_store.dart';
 import '../domain/bitcoin_network.dart';
 import '../domain/node_settings.dart';
 import '../domain/settings_repository.dart';
@@ -15,7 +15,13 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
   /// Used until the user picks a network (depends on the build flavour).
   final BitcoinNetwork defaultNetwork;
 
-  final SharedPreferences _prefs;
+  final PreferencesStore _prefs;
+
+  /// Keys a server pins to its own values (the data folder, the executable,
+  /// and the existing-node mode).
+  static const executablePathKey = _kExecutable;
+  static const dataDirKey = _kDataDir;
+  static const useExistingNodeKey = _kExistingNode;
 
   static const _kOnboarding = 'settings.onboardingComplete';
   static const _kExecutable = 'settings.executablePath';

@@ -5,22 +5,23 @@
 ///   FLORESTA_ARTIFACT_DIR=DIR flutter test test/integration/installer_screen_test.dart
 ///
 /// DIR is the output of tool/release/build_florestad_artifact.sh. App data
-/// goes to a temp root (`FLORESTA_DESKTOP_DATA_ROOT`), HOME is a temp dir, and
+/// goes to a temp root (`FLORESTA_GUI_DATA_ROOT`), HOME is a temp dir, and
 /// PATH has no florestad, so the app starts with "Floresta not found".
 @Tags(['integration'])
-@TestOn('mac-os || linux')
+@TestOn('mac-os || linux || windows')
 library;
 
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:floresta_desktop/app/app.dart';
-import 'package:floresta_desktop/core/platform/host_platform.dart';
-import 'package:floresta_desktop/core/providers.dart';
-import 'package:floresta_desktop/features/installation/data/release_source.dart';
-import 'package:floresta_desktop/features/installation/domain/release_manifest.dart';
-import 'package:floresta_desktop/features/installation/presentation/install_controller.dart';
-import 'package:floresta_desktop/features/installation/presentation/installation_providers.dart';
+import 'package:floresta_gui/app/app.dart';
+import 'package:floresta_gui/core/platform/host_platform.dart';
+import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
+import 'package:floresta_gui/features/installation/data/release_source.dart';
+import 'package:floresta_gui/features/installation/domain/release_manifest.dart';
+import 'package:floresta_gui/features/installation/presentation/install_controller.dart';
+import 'package:floresta_gui/features/installation/presentation/installation_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,7 +90,9 @@ void main() {
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       final source = ReleaseSource.resolve(
         manifestUrl: '${server.base.resolve('manifest.json')}',
         devKeyHex: key.trusted.publicKeyHex,
@@ -98,12 +101,22 @@ void main() {
         ProviderScope(
           retry: (_, _) => null,
           overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            environmentProvider.overrideWithValue({
-              'HOME': '${temp.path}/home',
-              'PATH': '/usr/bin:/bin',
-              'FLORESTA_DESKTOP_DATA_ROOT': '${temp.path}/data',
-            }),
+            preferencesStoreProvider.overrideWithValue(prefs),
+            // A home of its own and a PATH without florestad, on every OS.
+            environmentProvider.overrideWithValue(
+              Platform.isWindows
+                  ? {
+                      'USERPROFILE': '${temp.path}\\home',
+                      'LOCALAPPDATA': '${temp.path}\\home\\AppData\\Local',
+                      'PATH': r'C:\Windows\System32',
+                      'FLORESTA_GUI_DATA_ROOT': '${temp.path}\\data',
+                    }
+                  : {
+                      'HOME': '${temp.path}/home',
+                      'PATH': '/usr/bin:/bin',
+                      'FLORESTA_GUI_DATA_ROOT': '${temp.path}/data',
+                    },
+            ),
             releaseSourceProvider.overrideWithValue(source),
           ],
           child: const FlorestaApp(),
@@ -164,9 +177,19 @@ void main() {
         find.textContaining('Floresta v${info['version']} is ready to use'),
       );
       expect(find.text('Continue'), findsOneWidget);
+      // One folder per build: <version>-<first 12 of its sha256>.
+      final sep = Platform.pathSeparator;
+      final sha = (info['sha256']! as String).substring(0, 12);
       expect(
         File(
-          '${temp.path}/data/floresta/versions/${info['version']}/florestad',
+          [
+            temp.path,
+            'data',
+            'floresta',
+            'versions',
+            '${info['version']}-$sha',
+            platform.florestadFileName,
+          ].join(sep),
         ).existsSync(),
         isTrue,
       );

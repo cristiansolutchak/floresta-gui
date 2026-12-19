@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+
+import 'electrum_channel.dart';
+import 'socket_line_channel.dart';
 
 /// Data-layer exceptions; mapped to `Failure`s by callers.
 sealed class ElectrumException implements Exception {
@@ -44,13 +46,8 @@ class ElectrumNotification {
   final List<Object?> params;
 }
 
-typedef SocketConnector =
-    Future<Socket> Function(String host, int port, Duration timeout);
-
-Future<Socket> _defaultConnect(String host, int port, Duration timeout) =>
-    Socket.connect(host, port, timeout: timeout);
-
-/// Electrum protocol transport: newline-delimited JSON-RPC 2.0 over TCP.
+/// Electrum protocol transport: newline-delimited JSON-RPC 2.0 over a
+/// [LineChannel] (TCP by default).
 ///
 /// Verified against florestad v0.9.1: plain TCP, batching supported,
 /// notifications interleaved with responses, EOF on server shutdown. Every
@@ -62,16 +59,16 @@ class ElectrumTransport {
     required this.port,
     this.connectTimeout = const Duration(seconds: 5),
     this.requestTimeout = const Duration(seconds: 20),
-    SocketConnector? connector,
-  }) : _connect = connector ?? _defaultConnect;
+    ElectrumConnector? connector,
+  }) : _connect = connector ?? connectSocket;
 
   final String host;
   final int port;
   final Duration connectTimeout;
   final Duration requestTimeout;
-  final SocketConnector _connect;
+  final ElectrumConnector _connect;
 
-  Socket? _socket;
+  LineChannel? _socket;
   StreamSubscription<String>? _lines;
   int _nextId = 1;
   final _pending = <int, (String, Completer<Object?>)>{};
@@ -89,27 +86,21 @@ class ElectrumTransport {
 
   Future<void> connect() async {
     if (_socket != null) return;
-    final Socket socket;
+    final LineChannel socket;
     try {
       socket = await _connect(host, port, connectTimeout);
-    } on SocketException catch (e) {
-      throw ElectrumConnectionException('connect', e.message);
     } on TimeoutException {
       throw ElectrumTimeoutException('connect', connectTimeout);
     }
     _socket = socket;
-    _lines = socket
-        .cast<List<int>>()
-        .transform(const Utf8Decoder(allowMalformed: true))
-        .transform(const LineSplitter())
-        .listen(
-          _onLine,
-          // Bound to this socket: a late event from an old connection must
-          // never tear down a newer one after a reconnect.
-          onError: (Object e) => _drop(e, socket),
-          onDone: () => _drop(null, socket),
-          cancelOnError: true,
-        );
+    _lines = socket.lines.listen(
+      _onLine,
+      // Bound to this socket: a late event from an old connection must
+      // never tear down a newer one after a reconnect.
+      onError: (Object e) => _drop(e, socket),
+      onDone: () => _drop(null, socket),
+      cancelOnError: true,
+    );
   }
 
   Future<Object?> request(
@@ -147,9 +138,7 @@ class ElectrumTransport {
         'params': params,
       });
     }
-    socket.write(
-      '${jsonEncode(payload.length == 1 ? payload.single : payload)}\n',
-    );
+    socket.send(jsonEncode(payload.length == 1 ? payload.single : payload));
     final effective = timeout ?? requestTimeout;
     try {
       return await Future.wait(futures).timeout(effective);
@@ -203,13 +192,13 @@ class ElectrumTransport {
     }
   }
 
-  void _drop(Object? error, [Socket? origin]) {
+  void _drop(Object? error, [LineChannel? origin]) {
     final socket = _socket;
     if (socket == null) return;
     if (origin != null && !identical(origin, socket)) return;
     _socket = null;
     unawaited(_lines?.cancel());
-    socket.destroy();
+    unawaited(socket.close());
     final pending = Map.of(_pending);
     _pending.clear();
     for (final MapEntry(value: (method, completer)) in pending.entries) {

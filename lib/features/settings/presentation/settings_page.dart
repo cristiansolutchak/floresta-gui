@@ -4,6 +4,7 @@ import 'package:fpdart/fpdart.dart' hide State;
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/app_theme.dart';
+import '../../../core/platform/capabilities.dart';
 import '../../../shared/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../installation/presentation/advanced_setup.dart';
@@ -37,6 +38,7 @@ class SettingsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsControllerProvider);
+    final caps = ref.watch(platformCapabilitiesProvider);
     final nodeActive = ref.watch(
       nodeControllerProvider.select((s) => s.process.isActive),
     );
@@ -47,7 +49,7 @@ class SettingsPage extends ConsumerWidget {
           title: 'Settings',
           subtitle: 'How Floresta is started and where it keeps data.',
         ),
-        if (settings.useExistingNode) ...[
+        if (settings.useExistingNode && caps.canUseExistingNode) ...[
           Notice(
             tone: Tone.info,
             title: 'Using a node that runs elsewhere',
@@ -78,15 +80,17 @@ class SettingsPage extends ConsumerWidget {
           onChanged: (n) => _save(context, ref, settings.copyWith(network: n)),
         ),
         const SizedBox(height: 16),
-        DataDirSelector(
-          settings: settings,
-          onChanged: (dir) => _save(
-            context,
-            ref,
-            settings.copyWith(dataDir: Option.fromNullable(dir)),
+        if (caps.canChooseDataFolder) ...[
+          DataDirSelector(
+            settings: settings,
+            onChanged: (dir) => _save(
+              context,
+              ref,
+              settings.copyWith(dataDir: Option.fromNullable(dir)),
+            ),
           ),
-        ),
-        const SizedBox(height: 16),
+          const SizedBox(height: 16),
+        ],
         SyncMethodPanel(
           settings: settings,
           onSave: (next) => _save(context, ref, next),
@@ -94,23 +98,35 @@ class SettingsPage extends ConsumerWidget {
         const SizedBox(height: 16),
         _AdvancedPanel(
           settings: settings,
+          showRpcPort: caps.canChooseRpcPort,
           onSave: (next) => _save(context, ref, next),
         ),
         const SizedBox(height: 16),
-        const UpdatesPanel(),
-        const SizedBox(height: 16),
+        if (caps.canSelfUpdate) ...[
+          const UpdatesPanel(),
+          const SizedBox(height: 16),
+        ],
         const _DiagnosticsPanel(),
-        const SizedBox(height: 16),
-        const ResetPanel(),
+        if (caps.canResetAppData) ...[
+          const SizedBox(height: 16),
+          const ResetPanel(),
+        ],
       ],
     );
   }
 }
 
 class _AdvancedPanel extends StatefulWidget {
-  const _AdvancedPanel({required this.settings, required this.onSave});
+  const _AdvancedPanel({
+    required this.settings,
+    required this.onSave,
+    this.showRpcPort = true,
+  });
 
   final NodeSettings settings;
+
+  /// Off where the server fixes the RPC port (the web build).
+  final bool showRpcPort;
   final ValueChanged<NodeSettings> onSave;
 
   @override
@@ -143,25 +159,26 @@ class _AdvancedPanelState extends State<_AdvancedPanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 220,
-                child: TextField(
-                  controller: _port,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: 'RPC port',
-                    hintText: '${s.network.rpcPort} (default)',
-                    helperText: 'Always bound to 127.0.0.1',
+          if (widget.showRpcPort)
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 220,
+                  child: TextField(
+                    controller: _port,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'RPC port',
+                      hintText: '${s.network.rpcPort} (default)',
+                      helperText: 'Always bound to 127.0.0.1',
+                    ),
+                    onSubmitted: (_) => _savePort(),
+                    onTapOutside: (_) => _savePort(),
                   ),
-                  onSubmitted: (_) => _savePort(),
-                  onTapOutside: (_) => _savePort(),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
           const SizedBox(height: 8),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -325,8 +342,8 @@ class _WalletBirthdayField extends StatelessWidget {
       start == null
           ? 'Floresta downloads block filters for the whole chain.'
           : 'Floresta downloads block filters from block ${formatInt(start)}. '
-                'Transactions before it are not found. Floresta 0.9.1 applies '
-                'this only before its first filter download, so set it before '
+                'Transactions before it are not found. Floresta applies this '
+                'only before its first filter download, so set it before '
                 'syncing.',
       style: context.text.bodySmall,
     );
@@ -346,6 +363,9 @@ class _WalletBirthdayField extends StatelessWidget {
         SizedBox(
           width: 320,
           child: DropdownButtonFormField<int?>(
+            // Fills the width it is given, so a long item ends in an
+            // ellipsis on a phone instead of overflowing.
+            isExpanded: true,
             initialValue: s.walletBirthdayYear,
             decoration: const InputDecoration(
               labelText: 'Wallet history starts in',

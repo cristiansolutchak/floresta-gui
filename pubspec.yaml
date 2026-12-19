@@ -1,9 +1,9 @@
-name: floresta_desktop
+name: floresta_gui
 description: "Desktop GUI for running and managing a Floresta Bitcoin node."
 publish_to: 'none'
 
 # Keep lib/core/app_version.dart in step (a test checks it).
-version: 0.0.1-beta+1
+version: 0.0.1-rc.1+2
 
 environment:
   sdk: ^3.9.2
@@ -13,11 +13,17 @@ dependencies:
     sdk: flutter
 
   flutter_riverpod: ^3.3.2
+  # The same API without Flutter: state and controllers that must also run
+  # in the headless server import this one.
+  riverpod: ^3.3.2
   go_router: ^17.2.3
   fpdart: ^1.2.0
   equatable: ^3.0.0
   http: ^1.6.0
+  # WebSockets to the app's server in the web build (Electrum, node events).
+  web_socket_channel: ^3.0.3
   shared_preferences: ^2.5.5
+  shared_preferences_foundation: ^2.5.6
   file_selector: ^1.1.0
   bitcoin_base: 7.3.0
   blockchain_utils: 7.1.0

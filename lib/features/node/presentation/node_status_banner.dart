@@ -10,8 +10,10 @@ import '../../../shared/widgets/dash.dart';
 import '../../../shared/widgets/status_motion.dart';
 import '../../installation/presentation/setup_state_provider.dart';
 import '../../settings/presentation/settings_controller.dart';
+import '../domain/node_ownership.dart';
 import '../domain/node_readiness.dart';
 import '../domain/node_status.dart';
+import '../domain/swift_sync.dart';
 import 'node_controller.dart';
 import 'status_labels.dart';
 
@@ -20,6 +22,40 @@ enum BannerPlace { overview, sync }
 
 /// What the banner says for a state: one sentence, true for that state only.
 /// Pure, so the wording per state is unit-tested.
+/// Why stopping now costs something: florestad keeps Swift Sync's work in
+/// memory only (master@3a47993 `SwiftSync::run` starts from block 0 with a
+/// new salt every time), so a stop mid-way throws it away. The headers are
+/// saved and come back at once.
+String? _swiftSyncLoss(NodeStatus status) {
+  final s = status.swiftSync;
+  if (s.phase != SwiftSyncPhase.running) return null;
+  final done = s.processed > 0
+      ? 'the ${formatInt(s.processed)} blocks it has checked'
+      : 'its progress';
+  return 'Swift Sync is still running and cannot pause: stopping now loses '
+      '$done, and it starts again from block 0 next time. Block headers are '
+      'kept.';
+}
+
+/// The Stop confirmation.
+String stopMessage(NodeStatus status) {
+  if (status.isExternallyManaged) {
+    return 'This node was started outside this app. It will be asked to shut '
+        'down over RPC and this app will not be able to start it the same '
+        'way.';
+  }
+  return _swiftSyncLoss(status) ??
+      'Floresta will shut down cleanly. Sync progress is kept and resumes on '
+          'the next start.';
+}
+
+/// The Restart confirmation.
+String restartMessage(NodeStatus status) => [
+  'Floresta will shut down cleanly and start again. Connected wallets will '
+      'briefly disconnect.',
+  ?_swiftSyncLoss(status),
+].join('\n\n');
+
 String bannerMessage({
   required StatusLabel short,
   required NodeReadiness readiness,
@@ -50,8 +86,14 @@ String bannerMessage({
       'Downloading the Swift Sync hints file '
           '(${formatBytes(status.hintsDownload ?? 0)} so far). Floresta '
           'starts as soon as it is in place.',
+    'Port in use' => NodeOwnership.foreignMessage(
+      dataDir: status.foreignDataDir,
+      port: rpcPort,
+    ),
     'Starting' => 'Floresta is starting. This takes a few seconds.',
-    'Stopping' => 'Floresta is shutting down cleanly.',
+    'Stopping' =>
+      'Floresta is shutting down cleanly and saving its state. Wallets '
+          'connected to it will disconnect.',
     'Error' =>
       'Floresta stopped unexpectedly${caption == null ? '' : ' ($caption)'}. '
           'Check the logs, then start it again.',
@@ -59,7 +101,24 @@ String bannerMessage({
   };
 }
 
-/// "Status: SYNCING" banner with the actions that fit the state. Shared by
+/// The banner's heading: the state in plain words. The top bar already
+/// shows the short status chip, so the banner does not repeat it.
+String bannerHeadline(String label) => switch (label) {
+  'Syncing' => 'Your node is synchronizing',
+  'Synced' => 'Your node is synchronized',
+  'Behind' => 'Your node is behind the network',
+  'Stalled' => 'Sync needs attention',
+  'Stopped' => 'Your node is stopped',
+  'Starting' => 'Your node is starting',
+  'Stopping' => 'Your node is stopping',
+  'Preparing' => 'Getting ready to start',
+  'Port in use' => 'Another node is using the port',
+  'Wrong network' => 'The node follows another network',
+  'Error' => 'Your node stopped unexpectedly',
+  _ => label,
+};
+
+/// Plain-language status banner with the actions that fit the state. Shared by
 /// Overview and Sync, so they can never say different things.
 class NodeStatusBanner extends ConsumerWidget {
   const NodeStatusBanner({super.key, this.place = BannerPlace.overview});
@@ -82,10 +141,15 @@ class NodeStatusBanner extends ConsumerWidget {
     final controller = ref.read(nodeControllerProvider.notifier);
     final existing = settings.useExistingNode;
 
-    Future<void> run(Future<dynamic> Function() action) async {
+    Future<void> run(
+      Future<dynamic> Function() action, {
+      String? success,
+    }) async {
       final result = await action();
       if (!context.mounted) return;
-      result.fold((Failure f) => showFailure(context, f), (_) {});
+      result.fold((Failure f) => showFailure(context, f), (_) {
+        if (success != null) showMessage(context, success);
+      });
     }
 
     final message = bannerMessage(
@@ -110,7 +174,7 @@ class NodeStatusBanner extends ConsumerWidget {
         onPressed: setup.usable ? () => run(controller.start) : null,
       ),
       BannerPlace.overview => DashButton(
-        'Go to Sync',
+        'View sync details',
         style: DashButtonStyle.primary,
         onPressed: () => context.go('/sync'),
       ),
@@ -166,7 +230,7 @@ class NodeStatusBanner extends ConsumerWidget {
                         child: Semantics(
                           header: true,
                           child: Text(
-                            'Status: ${short.label.toUpperCase()}',
+                            bannerHeadline(short.label),
                             style: TextStyle(
                               fontSize: 16,
                               height: 1.4,
@@ -189,6 +253,23 @@ class NodeStatusBanner extends ConsumerWidget {
                             message,
                             key: ValueKey(message),
                             style: DashText.body(context),
+                          ),
+                        ),
+                      // A stop can take seconds and nothing else moves: an
+                      // indeterminate bar says the app is working on it.
+                      if (short.label == 'Stopping')
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Semantics(
+                            label: bannerHeadline(short.label),
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(2),
+                              child: LinearProgressIndicator(
+                                minHeight: 4,
+                                color: colors.fg,
+                                backgroundColor: t.track,
+                              ),
+                            ),
                           ),
                         ),
                       const SizedBox(height: 4),
@@ -242,9 +323,7 @@ class NodeStatusBanner extends ConsumerWidget {
                     final ok = await confirm(
                       context,
                       title: 'Restart the node?',
-                      message:
-                          'Floresta will shut down cleanly and start again. '
-                          'Connected wallets will briefly disconnect.',
+                      message: restartMessage(status),
                       confirmLabel: 'Restart',
                     );
                     if (ok) await run(controller.restart);
@@ -257,15 +336,12 @@ class NodeStatusBanner extends ConsumerWidget {
                     final ok = await confirm(
                       context,
                       title: 'Stop the node?',
-                      message: status.isExternallyManaged
-                          ? 'This node was started outside this app. It will '
-                                'be asked to shut down over RPC and this app '
-                                'will not be able to start it the same way.'
-                          : 'Floresta will shut down cleanly. Sync progress '
-                                'is kept and resumes on the next start.',
+                      message: stopMessage(status),
                       confirmLabel: 'Stop',
                     );
-                    if (ok) await run(controller.stop);
+                    if (ok) {
+                      await run(controller.stop, success: 'Node stopped.');
+                    }
                   },
                 ),
             ],

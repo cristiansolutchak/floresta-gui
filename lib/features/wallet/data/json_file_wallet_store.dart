@@ -12,7 +12,7 @@ class JsonFileWalletStore implements WalletStore {
   JsonFileWalletStore(this.directory);
 
   final Directory directory;
-  static const schemaVersion = 1;
+  static const schemaVersion = WalletSyncData.schemaVersion;
   static final _safeId = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
 
   File _file(String id) => File('${directory.path}/wallet-$id.json');
@@ -32,37 +32,7 @@ class JsonFileWalletStore implements WalletStore {
           StorageFailure('unsupported schema ${json['schemaVersion']}'),
         );
       }
-      final tip = json['tip'] as Map<String, Object?>?;
-      return Right(
-        WalletSyncData(
-          statuses: (json['statuses'] as Map<String, Object?>).map(
-            (k, v) => MapEntry(k, v as String?),
-          ),
-          histories: (json['histories'] as Map<String, Object?>).map(
-            (k, v) => MapEntry(k, (v as List).cast<String>()),
-          ),
-          transactions: (json['transactions'] as Map<String, Object?>).map((
-            k,
-            v,
-          ) {
-            final t = v as Map<String, Object?>;
-            return MapEntry(
-              k,
-              StoredTx(
-                rawHex: t['raw'] as String,
-                height: (t['height'] as num).toInt(),
-                verifiedBlockHash: t['verifiedBlockHash'] as String?,
-              ),
-            );
-          }),
-          tip: tip == null
-              ? null
-              : (
-                  height: (tip['height'] as num).toInt(),
-                  hash: tip['hash'] as String,
-                ),
-        ),
-      );
+      return Right(WalletSyncData.fromJson(json));
     } on Object catch (e) {
       // A corrupt file must never be silently overwritten with partial data;
       // the caller decides (the engine falls back to a full resync).
@@ -77,21 +47,7 @@ class JsonFileWalletStore implements WalletStore {
     }
     try {
       await directory.create(recursive: true);
-      final json = jsonEncode({
-        'schemaVersion': schemaVersion,
-        'statuses': d.statuses,
-        'histories': d.histories,
-        'transactions': d.transactions.map(
-          (k, t) => MapEntry(k, {
-            'raw': t.rawHex,
-            'height': t.height,
-            'verifiedBlockHash': t.verifiedBlockHash,
-          }),
-        ),
-        'tip': d.tip == null
-            ? null
-            : {'height': d.tip!.height, 'hash': d.tip!.hash},
-      });
+      final json = jsonEncode(d.toJson());
       final target = _file(accountId);
       final temp = File('${target.path}.tmp');
       await temp.writeAsString(json, flush: true);

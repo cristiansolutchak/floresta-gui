@@ -1,9 +1,12 @@
 import 'package:fpdart/fpdart.dart';
 
-/// Checks what florestad v0.9.1 `addnode` accepts (`json_rpc/network.rs`
-/// `add_node`): an IP with a port (`1.2.3.4:8333`, `[2001:db8::1]:8333`) or a
-/// bare IP, which gets the network's default P2P port. Host names are
-/// refused upstream, so they are refused here too, with a reason.
+/// Checks a peer address for `addnode`: an IP with a port (`1.2.3.4:8333`,
+/// `[2001:db8::1]:8333`) or a bare IP, which gets the network's default P2P
+/// port. florestad v0.9.1 takes only those (`json_rpc/network.rs`
+/// `add_node`). Since `c7d906de` (in master `3a47993` and v0.10.0) it also
+/// resolves host names and takes `.onion` addresses
+/// (`BitcoinSocketAddr::parse_address` with `SystemResolver`), but this app
+/// still takes IPs only, so the same input works on every version.
 Either<String, String> validatePeerAddress(String input) {
   final s = input.trim();
   if (s.isEmpty) return const Left('Enter an IP address and port.');
@@ -47,7 +50,25 @@ Either<String, String> validatePeerAddress(String input) {
   }
   if (parts.length == 1 && isV4(s)) return Right(s);
   return const Left(
-    'Floresta 0.9.1 connects to IP addresses only, for example '
-    '1.2.3.4:8333. Host names are not supported.',
+    'This app accepts IP addresses only, for example 1.2.3.4:8333.',
   );
+}
+
+/// Host and port of an address [validatePeerAddress] accepted. A bare IP
+/// gets [defaultPort], as `addnode` gives it the network's P2P port.
+({String host, int port}) splitPeerAddress(String address, int defaultPort) {
+  final bracket = RegExp(r'^\[(.+)\]:(\d+)$').firstMatch(address);
+  if (bracket != null) {
+    return (host: bracket.group(1)!, port: int.parse(bracket.group(2)!));
+  }
+  final colons = ':'.allMatches(address).length;
+  if (colons == 1) {
+    final i = address.indexOf(':');
+    return (
+      host: address.substring(0, i),
+      port: int.parse(address.substring(i + 1)),
+    );
+  }
+  // A bare IPv4 address, or a bare IPv6 one (several colons, no port).
+  return (host: address, port: defaultPort);
 }

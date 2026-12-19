@@ -1,13 +1,15 @@
 import 'dart:async';
+import 'dart:io';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fpdart/fpdart.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../../../core/errors/failure.dart';
 import '../../../core/logging/log_buffer.dart';
 import '../../../core/processes/process_inspector.dart';
 import '../../../core/providers.dart';
 import '../../../core/rpc/json_rpc_client.dart';
+import '../../../core/rpc/rpc_cookie.dart';
 import '../../installation/presentation/installation_providers.dart';
 import '../../settings/domain/node_settings.dart';
 import '../../settings/presentation/settings_controller.dart';
@@ -18,6 +20,7 @@ import '../data/node_rpc_repository_impl.dart';
 import '../data/preflight_probe.dart';
 import '../data/swift_sync_hints.dart';
 import '../data/wallet_store_repair.dart';
+import '../domain/node_ownership.dart';
 import '../domain/node_process_manager.dart';
 import '../domain/node_process_state.dart';
 import '../domain/node_readiness.dart';
@@ -31,9 +34,21 @@ final rpcClientProvider = Provider<JsonRpcClient>((ref) {
   final endpoint = ref.watch(
     settingsControllerProvider.select((s) => s.rpcEndpoint),
   );
+  final cookie = ref.watch(rpcCookiePathProvider);
   return JsonRpcClient(
     endpoint: endpoint,
     httpClient: ref.watch(httpClientProvider),
+    authorization: cookieAuthorization(cookie),
+  );
+});
+
+/// Where the node this app talks to keeps its RPC cookie (v0.10.0+).
+final rpcCookiePathProvider = Provider<String>((ref) {
+  final env = ref.watch(environmentProvider);
+  final settings = ref.watch(settingsControllerProvider);
+  return settings.cookiePath(
+    homeDir: env['HOME'] ?? env['USERPROFILE'],
+    separator: Platform.pathSeparator,
   );
 });
 
@@ -50,6 +65,9 @@ final nodeProcessManagerProvider = Provider<NodeProcessManager>((ref) {
       final client = JsonRpcClient(
         endpoint: Uri.parse('http://127.0.0.1:$port/'),
         httpClient: ref.read(httpClientProvider),
+        // The current settings' data folder: right unless it was changed
+        // while the node runs on the same port.
+        authorization: cookieAuthorization(ref.read(rpcCookiePathProvider)),
       );
       return (await NodeRpcRepositoryImpl(client).requestStop()).isRight();
     },
@@ -76,7 +94,7 @@ final swiftSyncHintsProvider = Provider<SwiftSyncHints>((ref) {
 });
 
 final electrumProbeProvider = Provider<ElectrumProbe>(
-  (ref) => const ElectrumProbe(),
+  (ref) => ElectrumProbe(connector: ref.watch(electrumConnectorProvider)),
 );
 
 final nodeControllerProvider = NotifierProvider<NodeController, NodeStatus>(
@@ -187,6 +205,20 @@ class NodeController extends Notifier<NodeStatus> {
       await info.match(
         (failure) async {
           _rpcFailures++;
+          // A 401 from a node we did not start: it wants a login we cannot
+          // give (another account's florestad, Bitcoin Core).
+          if (failure is RpcUnauthorizedFailure &&
+              !state.process.isActive &&
+              !ref.read(settingsControllerProvider).useExistingNode) {
+            state = state.copyWith(
+              api: ApiReachability.foreign,
+              foreignDataDir: null,
+              lastRpcFailure: failure,
+              clearChain: true,
+              lastUpdated: DateTime.now(),
+            );
+            return;
+          }
           final tolerate =
               state.process.isActive &&
               state.api == ApiReachability.reachable &&
@@ -202,6 +234,18 @@ class NodeController extends Notifier<NodeStatus> {
         },
         (chain) async {
           _rpcFailures = 0;
+          if (await _foreignDataDir() case final foreign?) {
+            if (!ref.mounted) return;
+            state = state.copyWith(
+              api: ApiReachability.foreign,
+              foreignDataDir: foreign,
+              clearChain: true,
+              clearFailure: true,
+              lastUpdated: DateTime.now(),
+            );
+            return;
+          }
+          if (!ref.mounted) return;
           final (peers, uptime) = await (
             _rpc.getPeers(),
             _rpc.getUptime(),
@@ -242,6 +286,36 @@ class NodeController extends Notifier<NodeStatus> {
     }
   }
 
+  int get _rpcPort => ref.read(settingsControllerProvider).effectiveRpcPort;
+
+  /// The data folder of a node that answers on our port but is not ours, or
+  /// null when it is ours or cannot be told.
+  ///
+  /// Checked only for a node this app neither started nor adopted, and not
+  /// when the user chose to use a node that runs elsewhere (Docker, Nix):
+  /// that one legitimately writes to another folder. If `getrpcinfo` fails,
+  /// the node is used as before.
+  Future<String?> _foreignDataDir() async {
+    if (state.process.isActive) return null;
+    final settings = ref.read(settingsControllerProvider);
+    if (settings.useExistingNode) return null;
+    final logPath = await _rpc.getLogPath();
+    final env = ref.read(environmentProvider);
+    final dataDir = settings.effectiveDataDir(
+      homeDir: env['HOME'] ?? env['USERPROFILE'],
+    );
+    return logPath.match(
+      (_) => null,
+      // `--no-log-file` makes florestad report an empty path: unknown, not
+      // foreign (`florestad.rs`: `log_file.unwrap_or_default()`).
+      (path) => path.trim().isEmpty
+          ? null
+          : NodeOwnership.isOurs(logPath: path, dataDir: dataDir)
+          ? null
+          : NodeOwnership.folderOf(path),
+    );
+  }
+
   Future<void> _checkElectrum(DateTime now) async {
     final last = _electrumCheckedAt;
     if (state.electrum == ElectrumCheck.ok &&
@@ -279,6 +353,16 @@ class NodeController extends Notifier<NodeStatus> {
         ),
       );
     }
+    if (state.api == ApiReachability.foreign) {
+      return Left(
+        ProcessStateFailure(
+          NodeOwnership.foreignMessage(
+            dataDir: state.foreignDataDir,
+            port: _rpcPort,
+          ),
+        ),
+      );
+    }
     final detection = await ref.read(installationDetectionProvider.future);
     return detection.match((failure) async => Left(failure), (install) async {
       final settings = ref.read(settingsControllerProvider);
@@ -309,7 +393,8 @@ class NodeController extends Notifier<NodeStatus> {
             title: 'This Floresta has no Swift Sync',
             message:
                 'Swift Sync is selected, but the installed florestad was '
-                'built without it (it is not in v0.9.1). Started like this, '
+                'built without it (Swift Sync needs Floresta v0.10.0 or '
+                'later). Started like this, '
                 'the node would validate every block with Utreexo proofs.',
             recovery:
                 'Choose Fast Start or Full validation in Settings, or '
@@ -375,6 +460,19 @@ class NodeController extends Notifier<NodeStatus> {
   /// Stops the node: supervised processes with escalation, an external node
   /// with the `stop` RPC only (the app has no handle to signal it).
   Future<Either<Failure, Unit>> stop() async {
+    // Never stop another account's node: v0.9.x's RPC has no
+    // authentication, so nothing else would prevent it (v0.10.0 answers
+    // another account's app with 401).
+    if (state.api == ApiReachability.foreign && !state.process.isActive) {
+      return Left(
+        ProcessStateFailure(
+          NodeOwnership.foreignMessage(
+            dataDir: state.foreignDataDir,
+            port: _rpcPort,
+          ),
+        ),
+      );
+    }
     if (state.isExternallyManaged) {
       final result = await _rpc.requestStop();
       unawaited(Future.delayed(const Duration(seconds: 6), refresh));

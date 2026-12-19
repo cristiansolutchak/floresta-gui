@@ -106,9 +106,10 @@ jobs:
   windows:
     name: Windows x64
     needs: inputs
-    # Visual Studio 2022, the toolchain the Windows build was written for
-    # (tool/windows/build_florestad_artifact.ps1).
-    runs-on: windows-2022
+    # The image upstream's CI builds florestad on (windows-latest, with
+    # Visual Studio 2022). On windows-2022, MSVC failed on the Bitcoin Core
+    # sources in libbitcoinkernel-sys 0.4.0 (C7595, 2026-12-18).
+    runs-on: windows-2025
     timeout-minutes: 180
     env:
       VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}\vcpkg-cache
@@ -116,24 +117,32 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: GnuPG
         shell: pwsh
+        timeout-minutes: 10
         run: |
-          choco install gnupg -y --no-progress
-          $gpg = @("$env:ProgramFiles\GnuPG\bin", "${env:ProgramFiles(x86)}\GnuPG\bin") |
-            Where-Object { Test-Path "$_\gpg.exe" } | Select-Object -First 1
-          if (-not $gpg) { Write-Error 'gpg.exe not found after installing GnuPG'; exit 1 }
-          $gpg >> $env:GITHUB_PATH
+          # Git for Windows ships gpg on every runner, so nothing is installed:
+          # Chocolatey's gnupg installer hung for its whole 45-minute timeout
+          # (2026-12-18). Only a gpg shim goes on PATH, not Git's usr\bin,
+          # whose `link` would shadow MSVC's link.exe.
+          $gpg = Join-Path $env:ProgramFiles 'Git\usr\bin\gpg.exe'
+          if (-not (Test-Path $gpg)) { Write-Error "gpg.exe not found at $gpg"; exit 1 }
+          & $gpg --version | Select-Object -First 1
+          $shim = Join-Path $env:RUNNER_TEMP 'gpg-shim'
+          New-Item -ItemType Directory -Force $shim | Out-Null
+          "@`"$gpg`" %*" | Set-Content -Encoding ascii (Join-Path $shim 'gpg.cmd')
+          $shim >> $env:GITHUB_PATH
           # git verify-tag must use the same gpg that imported the key.
-          git config --global gpg.program "$gpg\gpg.exe"
+          git config --global gpg.program $gpg
       - name: Rust ${{ env.RUST_VERSION }}
         shell: pwsh
         run: rustup toolchain install $env:RUST_VERSION --profile minimal --target x86_64-pc-windows-msvc
       - name: Restore Boost build cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: boost-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ github.workspace }}\vcpkg-cache
           key: vcpkg-boost-x64-windows-static-${{ hashFiles('tool/windows/build_florestad_artifact.ps1') }}
           restore-keys: vcpkg-boost-x64-windows-static-
-      - name: Boost, LLVM and the MSVC environment
+      - name: Boost and LLVM
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
@@ -143,17 +152,31 @@ jobs:
           $llvm = "$env:ProgramFiles\LLVM\bin"
           if (-not (Test-Path "$llvm\libclang.dll")) { Write-Error "libclang.dll not found in $llvm"; exit 1 }
           "LIBCLANG_PATH=$llvm" >> $env:GITHUB_ENV
-          # What the "x64 Native Tools" prompt sets up (cl, link, dumpbin).
-          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
-          if (-not $vs) { Write-Error 'Visual Studio C++ tools not found'; exit 1 }
-          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
-            if ($_ -match '^([^=]+)=(.*)$') { "$($Matches[1])=$($Matches[2])" >> $env:GITHUB_ENV }
-          }
+      - name: Save Boost build cache
+        # Saved now, so a later failure does not mean building Boost again.
+        if: steps.boost-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ github.workspace }}\vcpkg-cache
+          key: vcpkg-boost-x64-windows-static-${{ hashFiles('tool/windows/build_florestad_artifact.ps1') }}
       - name: Build and check florestad
         shell: pwsh
+        env:
+          # aws-lc-sys needs NASM on Windows unless it uses its prebuilt
+          # objects (it found no NASM on the runner, 2026-12-18).
+          AWS_LC_SYS_PREBUILT_NASM: '1'
+        # Like upstream's CI, no vcvars environment: cargo and CMake find
+        # Visual Studio themselves.
         run: |
           tool\windows\build_florestad_artifact.ps1 -Tag $env:FLORESTA_TAG -Commit $env:FLORESTA_COMMIT -OutDir "$env:RUNNER_TEMP\out"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: CMake logs (on failure)
+        if: failure()
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:SystemDrive 'fl-target'
+          Get-ChildItem $root -Recurse -Include CMakeConfigureLog.yaml, CMakeError.log -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Host "=== $($_.FullName)"; Get-Content $_.FullName -Tail 150 }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: part-windows-x64

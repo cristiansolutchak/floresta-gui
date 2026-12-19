@@ -21,12 +21,13 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
-import 'package:floresta_desktop/app/app.dart';
-import 'package:floresta_desktop/core/providers.dart';
-import 'package:floresta_desktop/features/node/domain/node_process_state.dart';
-import 'package:floresta_desktop/features/node/domain/node_readiness.dart';
-import 'package:floresta_desktop/features/node/presentation/node_controller.dart';
-import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
+import 'package:floresta_gui/app/app.dart';
+import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
+import 'package:floresta_gui/features/node/domain/node_process_state.dart';
+import 'package:floresta_gui/features/node/domain/node_readiness.dart';
+import 'package:floresta_gui/features/node/presentation/node_controller.dart';
+import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -127,15 +128,17 @@ void main() {
         'settings.rpcPort': rpcPort,
         'settings.logToFile': true,
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
+            preferencesStoreProvider.overrideWithValue(prefs),
             environmentProvider.overrideWithValue({
               'HOME': '${temp.path}/home',
               'PATH': '/usr/bin:/bin',
-              'FLORESTA_DESKTOP_DATA_ROOT': '${temp.path}/app',
+              'FLORESTA_GUI_DATA_ROOT': '${temp.path}/app',
             }),
           ],
           child: const FlorestaApp(),
@@ -283,9 +286,12 @@ void main() {
       final overview = await compare('overview');
       // A node waiting on Utreexo peers for long is "Stalled"; both are
       // real states of a syncing node.
-      final banner = _texts(tester).firstWhere((t) => t.startsWith('Status: '));
+      const syncing = 'Your node is synchronizing';
+      const stalled = 'Sync needs attention';
+      final banner = _texts(
+        tester,
+      ).firstWhere((t) => t == syncing || t == stalled);
       _step('banner: $banner');
-      expect(banner, anyOf('Status: SYNCING', 'Status: STALLED'));
       expect(find.text('Phase: Blocks'), findsOneWidget);
       // Narrow windows (below 860 px for the header) hide the height there
       // by design; when it is shown it must be the node's.

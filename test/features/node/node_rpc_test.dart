@@ -1,17 +1,17 @@
 import 'dart:convert';
 
-import 'package:floresta_desktop/core/errors/failure.dart';
-import 'package:floresta_desktop/core/rpc/json_rpc_client.dart';
-import 'package:floresta_desktop/features/node/data/node_rpc_repository_impl.dart';
-import 'package:floresta_desktop/features/node/data/rpc_models.dart';
-import 'package:floresta_desktop/features/node/domain/blockchain_info.dart';
-import 'package:floresta_desktop/features/node/domain/node_process_state.dart';
-import 'package:floresta_desktop/features/node/domain/node_readiness.dart';
-import 'package:floresta_desktop/features/node/domain/node_status.dart';
-import 'package:floresta_desktop/features/node/presentation/status_labels.dart';
-import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
-import 'package:floresta_desktop/shared/format.dart';
-import 'package:floresta_desktop/shared/widgets/common.dart';
+import 'package:floresta_gui/core/errors/failure.dart';
+import 'package:floresta_gui/core/rpc/json_rpc_client.dart';
+import 'package:floresta_gui/features/node/data/node_rpc_repository_impl.dart';
+import 'package:floresta_gui/features/node/data/rpc_models.dart';
+import 'package:floresta_gui/features/node/domain/blockchain_info.dart';
+import 'package:floresta_gui/features/node/domain/node_process_state.dart';
+import 'package:floresta_gui/features/node/domain/node_readiness.dart';
+import 'package:floresta_gui/features/node/domain/node_status.dart';
+import 'package:floresta_gui/features/node/presentation/status_labels.dart';
+import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
+import 'package:floresta_gui/shared/format.dart';
+import 'package:floresta_gui/shared/widgets/common.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -154,6 +154,40 @@ void main() {
       ]);
       expect(peer.supportsUtreexo, isTrue);
       expect(peer.transport, 'V2');
+    });
+
+    test('archive Utreexo peers are told apart (mainnet 2026-12-11)', () {
+      bool archive(String services, [List<String>? names]) => RpcModels.peer({
+        ...peerJson,
+        'services': services,
+        'servicesnames': names,
+      }).servesUtreexoHistory;
+      // Shapes from a tester's master@3a47993 debug.log and our handshake.
+      expect(
+        archive('ServiceFlags(NETWORK|WITNESS|NETWORK_LIMITED|P2P_V2|0x3000)'),
+        isTrue,
+      );
+      // /bridge:0.1.3/: the archive bit, but only recent blocks.
+      expect(
+        archive('ServiceFlags(WITNESS|NETWORK_LIMITED|P2P_V2|0x3000)'),
+        isFalse,
+      );
+      // NETWORK_LIMITED is not NETWORK.
+      expect(
+        archive('ServiceFlags(WITNESS|NETWORK_LIMITED|P2P_V2|0x1000)'),
+        isFalse,
+      );
+      // Master's hex mask + names.
+      expect(
+        archive('0000000000003c0d', ['NETWORK', 'WITNESS', 'NETWORK_LIMITED']),
+        isTrue,
+      );
+      expect(
+        archive('0000000000001c08', ['WITNESS', 'NETWORK_LIMITED']),
+        isFalse,
+      );
+      // Named by newer upstreams.
+      expect(archive('ServiceFlags(NETWORK|UTREEXO|UTREEXO_ARCHIVE)'), isTrue);
     });
 
     test('service flags as florestad really sends them', () {

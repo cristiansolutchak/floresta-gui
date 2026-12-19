@@ -9,6 +9,7 @@ import '../../../core/errors/failure.dart';
 import '../../../core/platform/host_platform.dart';
 import '../../../core/processes/process_starter.dart';
 import '../../../core/rpc/json_rpc_client.dart';
+import '../../../core/rpc/rpc_cookie.dart';
 import '../../node/data/electrum_probe.dart';
 import '../../node/data/node_rpc_repository_impl.dart';
 import '../../node/domain/blockchain_info.dart';
@@ -140,8 +141,13 @@ typedef ExistingNodeCheck = ({
 /// RPC must answer as Floresta on the expected network, and its Electrum
 /// server is checked the same way the dashboard does.
 class ExistingNodeProbe {
-  ExistingNodeProbe({required this.httpClient, ElectrumProbe? electrum})
-    : _electrum = electrum ?? const ElectrumProbe();
+  ExistingNodeProbe({
+    required this.httpClient,
+    this.authorization,
+    ElectrumProbe? electrum,
+  }) : _electrum = electrum ?? const ElectrumProbe();
+
+  final RpcAuthorization? authorization;
 
   final http.Client httpClient;
   final ElectrumProbe _electrum;
@@ -150,6 +156,7 @@ class ExistingNodeProbe {
     final client = JsonRpcClient(
       endpoint: Uri.parse('http://127.0.0.1:$rpcPort/'),
       httpClient: httpClient,
+      authorization: authorization,
     );
     final rpc = (await NodeRpcRepositoryImpl(client).getBlockchainInfo())
         .flatMap<BlockchainInfo>(

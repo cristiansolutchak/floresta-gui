@@ -29,6 +29,7 @@ Failure mapRpcException(JsonRpcException e, Uri endpoint) {
       e.method,
       timeout,
     ),
+    JsonRpcHttpException(statusCode: 401) => RpcUnauthorizedFailure(where),
     JsonRpcHttpException(:final statusCode) => RpcForeignServiceFailure(
       where,
       statusCode,

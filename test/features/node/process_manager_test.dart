@@ -1,12 +1,12 @@
 import 'dart:io';
 
-import 'package:floresta_desktop/core/errors/failure.dart';
-import 'package:floresta_desktop/features/node/data/florestad_launch_args.dart';
-import 'package:floresta_desktop/features/node/data/florestad_process_manager.dart';
-import 'package:floresta_desktop/features/node/domain/node_process_state.dart';
-import 'package:floresta_desktop/features/node/domain/swift_sync.dart';
-import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
-import 'package:floresta_desktop/features/settings/domain/node_settings.dart';
+import 'package:floresta_gui/core/errors/failure.dart';
+import 'package:floresta_gui/features/node/data/florestad_launch_args.dart';
+import 'package:floresta_gui/features/node/data/florestad_process_manager.dart';
+import 'package:floresta_gui/features/node/domain/node_process_state.dart';
+import 'package:floresta_gui/features/node/domain/swift_sync.dart';
+import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
+import 'package:floresta_gui/features/settings/domain/node_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/fake_process.dart';
@@ -22,6 +22,9 @@ void main() {
         'signet',
         '--rpc-address',
         '127.0.0.1:38332',
+        // v0.10.0 logs to <datadir>/debug.log by default; opting out is
+        // `--no-log-file` (cli.rs), and `--log-to-file` no longer exists.
+        '--no-log-file',
         // Swift Sync by default, which needs assume-utreexo off.
         '--no-assume-utreexo',
         // No birthday, so filters start at signet's snapshot.
@@ -54,6 +57,19 @@ void main() {
       }
     });
 
+    test('never passes the removed --log-to-file', () {
+      for (final on in [true, false]) {
+        expect(
+          florestadLaunchArgs(NodeSettings(logToFile: on)),
+          isNot(contains('--log-to-file')),
+        );
+      }
+      expect(
+        florestadLaunchArgs(const NodeSettings()),
+        isNot(contains('--no-log-file')),
+      );
+    });
+
     test('passes optional flags only when set', () {
       final args = florestadLaunchArgs(
         const NodeSettings(
@@ -70,7 +86,6 @@ void main() {
         '/data/floresta',
         '--rpc-address',
         '127.0.0.1:19000',
-        '--log-to-file',
         '--no-cfilters',
         // Regtest has no built-in state: validates from the first block.
         '--no-assume-utreexo',

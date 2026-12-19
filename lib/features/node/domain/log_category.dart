@@ -1,8 +1,21 @@
 import 'package:equatable/equatable.dart';
 
-/// The Logs screen filters, mapped from florestad's tracing
-/// targets: v0.9.1 logs `<date> <time>  <LEVEL> <crate::module>: <message>`
-/// (`bin/florestad/src/main.rs`, `with_target(true)`), one crate per area.
+/// The Logs screen filters, mapped from florestad's tracing targets. Lines
+/// read `<date> <time> <LEVEL> <target>: <message>`, where the target is:
+///
+/// - v0.9.1: the full module path, `floresta_chain::pruned_utreexo::…`
+///   (`bin/florestad/src/main.rs`, `with_target(true)`);
+/// - master since 8d292ab (2026-04-03), so `3a47993` and v0.10.0: a short
+///   alias per crate at INFO and above (`chain`, `wire`, `node`, …), and the
+///   full path only at DEBUG (`ShortTargetFormatter::short_target`,
+///   `bin/florestad/src/logger.rs`) [SRC, re-checked at `1ef2835`,
+///   2026-12-11].
+///
+/// Two crates span several areas: `node` holds the startup, the JSON-RPC
+/// server and the wallet RPCs, and `wire` the P2P layer and the sync state
+/// machines. With the short alias only the message tells them apart, so a
+/// few upstream message prefixes decide (re-check them on every upstream
+/// bump); any other line stays with its crate's main area.
 enum LogCategory {
   sync('Sync', 'sync'),
   network('Network', 'p2p'),
@@ -17,17 +30,72 @@ enum LogCategory {
   /// Short tag shown before each line ("[p2p]").
   final String tag;
 
-  /// The category for a tracing target.
-  static LogCategory forTarget(String target) {
+  /// The category for a line's tracing [target] and [message].
+  static LogCategory of(String target, String message) {
+    // A full path names the module, which beats reading the message.
+    if (target.startsWith('floresta_node::json_rpc::wallet')) return wallet;
     if (target.startsWith('floresta_node::json_rpc')) return rpc;
-    if (target.startsWith('floresta_chain')) return sync;
-    if (target.startsWith('floresta_wire') ||
-        target.startsWith('floresta_mempool')) {
-      return network;
+    if (_syncModules.any(target.startsWith)) return sync;
+    return switch (_crate(target)) {
+      'chain' => sync,
+      'wire' => _wire(message),
+      'mempool' => network,
+      'electrum' => electrum,
+      'rpc' => rpc,
+      'watch_only' || 'compact_filters' => wallet,
+      'node' => _node(message),
+      _ => services,
+    };
+  }
+
+  /// The P2P modules that run initial sync (`crates/floresta-wire/src/
+  /// p2p_wire/node/`), as they appear in a full path.
+  static const _syncModules = [
+    'floresta_wire::p2p_wire::node::sync_ctx',
+    'floresta_wire::p2p_wire::node::swift_sync_ctx',
+    'floresta_wire::p2p_wire::node::chain_selector_ctx',
+  ];
+
+  /// The crate's alias as v0.10.0 prints it: `floresta_chain::…` and
+  /// `chain` are both "chain".
+  static String _crate(String target) {
+    final first = target.split('::').first;
+    return first.startsWith('floresta_') ? first.substring(9) : first;
+  }
+
+  /// `wire` lines: sync from `swift_sync_ctx.rs`, `chain_selector_ctx.rs`
+  /// and `sync_ctx.rs`; filter downloads (`running_ctx.rs`) serve wallet
+  /// rescans; the rest is peers and blocks.
+  static LogCategory _wire(String message) {
+    final m = message.toLowerCase();
+    if (m.contains('swiftsync') ||
+        message.contains('IBD') ||
+        m.contains('downloading headers') ||
+        m.startsWith('assuming chain') ||
+        m.startsWith('starting sync node')) {
+      return sync;
     }
-    if (target.startsWith('floresta_electrum')) return electrum;
-    if (target.startsWith('floresta_watch_only') ||
-        target.startsWith('floresta_compact_filters')) {
+    if (m.startsWith('downloading filters')) return wallet;
+    return network;
+  }
+
+  /// `node` lines: RPC from `json_rpc/{server,auth}.rs` and the `RPC …`
+  /// startup notes, Electrum's listeners and wallet setup from
+  /// `florestad.rs`, wallet RPCs from `json_rpc/wallet.rs`.
+  static LogCategory _node(String message) {
+    final m = message.toLowerCase();
+    if (m.startsWith('rpc') ||
+        m.startsWith('--rpc-') ||
+        m.contains('password attempt') ||
+        m.contains('floresta is probably already running')) {
+      return rpc;
+    }
+    if (m.startsWith('electrum')) return electrum;
+    if (m.contains('descriptor') ||
+        m.contains('xpub') ||
+        m.contains('wallet') ||
+        m.contains('rescan') ||
+        m.contains('compact filters')) {
       return wallet;
     }
     return services;
@@ -63,8 +131,9 @@ class ParsedLogLine extends Equatable {
   List<Object?> get props => [text, category, time, level, message];
 }
 
+// `--debug` adds milliseconds to the time (`TIMESTAMP_FORMAT_DEBUG`).
 final _line = RegExp(
-  r'^\d{4}-\d{2}-\d{2} (\d{2}:\d{2}:\d{2})\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+([A-Za-z0-9_:]+): ?(.*)$',
+  r'^\d{4}-\d{2}-\d{2} (\d{2}:\d{2}:\d{2})(?:\.\d+)?\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+([A-Za-z0-9_:]+): ?(.*)$',
 );
 
 /// Parses daemon lines. Lines without florestad's prefix (wrapped output,
@@ -76,7 +145,7 @@ List<ParsedLogLine> parseLogLines(Iterable<String> lines) {
     for (final text in lines)
       if (_line.firstMatch(text) case final m?)
         () {
-          previous = LogCategory.forTarget(m.group(3)!);
+          previous = LogCategory.of(m.group(3)!, m.group(4)!);
           return ParsedLogLine(
             text: text,
             category: previous,

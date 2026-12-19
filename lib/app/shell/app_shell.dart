@@ -7,10 +7,12 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/build_flavor.dart';
+import '../../core/platform/capabilities.dart';
 import '../../features/installation/domain/next_action.dart';
 import '../../features/installation/presentation/installation_providers.dart';
 import '../../features/installation/presentation/update_bar.dart';
 import '../../features/installation/presentation/update_controller.dart';
+import '../../features/node/domain/node_process_state.dart';
 import '../../features/node/domain/node_status.dart';
 import '../../features/node/presentation/node_controller.dart';
 import '../../features/node/presentation/status_labels.dart';
@@ -40,6 +42,16 @@ class _Destination {
 
 /// Sidebar order: Overview, Sync, Peers, Wallet, RPC Console, Electrum,
 /// Logs, Settings, Help, then Installation.
+/// Installation is hidden where the app does not install florestad (the
+/// web build, whose server ships it).
+List<_Destination> _visibleDestinations(WidgetRef ref) {
+  final caps = ref.watch(platformCapabilitiesProvider);
+  return [
+    for (final d in _destinations)
+      if (d.path != '/installation' || caps.canInstallFlorestad) d,
+  ];
+}
+
 const _destinations = [
   _Destination(
     '/node',
@@ -103,6 +115,10 @@ const _destinations = [
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.location, required this.child});
 
+  /// Narrower than this (a phone, reached through the web build on a home
+  /// server), the sidebar gives way to a header and a bottom navigation bar.
+  static const mobileBreakpoint = 720.0;
+
   final String location;
   final Widget child;
 
@@ -115,9 +131,17 @@ class AppShell extends ConsumerWidget {
     // Checks for updates at start and periodically.
     ref.watch(updateControllerProvider);
     final isMac = Theme.of(context).platform == TargetPlatform.macOS;
-    final current = _destinations.firstWhere(
+    final destinations = _visibleDestinations(ref);
+    final current = destinations.firstWhere(
       (d) => location.startsWith(d.path),
-      orElse: () => _destinations.first,
+      orElse: () => destinations.first,
+    );
+    final mobile = MediaQuery.sizeOf(context).width < mobileBreakpoint;
+    final content = ShellTitleScope(
+      child: Theme(
+        data: _dashButtons(Theme.of(context), context.dash),
+        child: FocusTraversalGroup(child: child),
+      ),
     );
     return CallbackShortcuts(
       bindings: {
@@ -128,35 +152,43 @@ class AppShell extends ConsumerWidget {
           control: !isMac,
         ): () =>
             ref.read(sidebarCompactProvider.notifier).toggle(),
-        for (final d in _destinations)
+        for (final d in destinations)
           if (d.key case final key?)
             SingleActivator(key, meta: isMac, control: !isMac): () =>
                 context.go(d.path),
       },
       child: Scaffold(
         backgroundColor: context.dash.page,
-        body: Row(
-          children: [
-            _Sidebar(location: location),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+        body: mobile
+            ? SafeArea(
+                bottom: false,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _MobileHeader(title: current.label),
+                    const UpdateBar(),
+                    Expanded(child: content),
+                  ],
+                ),
+              )
+            : Row(
                 children: [
-                  _HeaderBar(title: current.label),
-                  const UpdateBar(),
+                  _Sidebar(location: location),
                   Expanded(
-                    child: ShellTitleScope(
-                      child: Theme(
-                        data: _dashButtons(Theme.of(context), context.dash),
-                        child: FocusTraversalGroup(child: child),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _HeaderBar(title: current.label),
+                        const UpdateBar(),
+                        Expanded(child: content),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
+        bottomNavigationBar: mobile
+            ? _MobileNav(location: location, destinations: destinations)
+            : null,
       ),
     );
   }
@@ -238,9 +270,9 @@ class _Sidebar extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _SidebarLogo(iconsOnly: iconsOnly),
+                        TitleBarArea(child: _SidebarLogo(iconsOnly: iconsOnly)),
                         SizedBox(height: short ? 16 : 32),
-                        for (final d in _destinations)
+                        for (final d in _visibleDestinations(ref))
                           _NavItem(
                             compact: short,
                             iconsOnly: iconsOnly,
@@ -437,8 +469,11 @@ class _ValidationCard extends StatelessWidget {
 /// visible), the development build marker and the compact toggle.
 /// Compact: the status dot and the network as one tooltip.
 class _SidebarFooter extends ConsumerWidget {
-  const _SidebarFooter({required this.iconsOnly});
+  const _SidebarFooter({required this.iconsOnly, this.showToggle = true});
   final bool iconsOnly;
+
+  /// The collapse button; the mobile menu has no sidebar to collapse.
+  final bool showToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -454,7 +489,10 @@ class _SidebarFooter extends ConsumerWidget {
       UpdateFloresta(:final installation) => installation.versionLabel,
       _ => null,
     };
-    final online = status.api == ApiReachability.reachable;
+    // Still answering RPC while it shuts down is not "Online".
+    final online =
+        status.api == ApiReachability.reachable &&
+        status.process is! ProcessStopping;
     final process = StatusLabels.process(status);
     final label = online ? 'Online' : process.label;
     final tone = online ? DashTone.success : DashToneColors.of(process.tone);
@@ -545,7 +583,7 @@ class _SidebarFooter extends ConsumerWidget {
                 ],
               ),
             ),
-            toggle,
+            if (showToggle) toggle,
           ],
         ),
         const SizedBox(height: 8),
@@ -596,8 +634,12 @@ class _HeaderBar extends ConsumerWidget {
     final short = StatusLabels.short(readiness, status);
     final tone = DashToneColors.of(short.tone);
     // Where wallets reach the node's Electrum server (NodeSettings explains
-    // why it is the network default on loopback).
+    // why it is the network default on loopback). The Electrum wallet takes
+    // neither this URL nor a bare host:port, so the copy names its form.
     final endpoint = 'tcp://$electrum';
+    final walletServer = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumWalletServer),
+    );
     final chain = status.chain;
 
     // Title on the left; status, figures and actions together on the right.
@@ -626,132 +668,426 @@ class _HeaderBar extends ConsumerWidget {
       ),
     );
 
+    // Stands in for the macOS title bar: a double-click zooms the window.
+    return TitleBarArea(
+      child: Container(
+        height: 82,
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        decoration: BoxDecoration(
+          color: t.surface,
+          border: Border(bottom: BorderSide(color: t.border)),
+        ),
+        child: LayoutBuilder(
+          builder: (context, c) {
+            // Below these widths the figures would show only as ellipses.
+            final showHeight = c.maxWidth >= 760;
+            final showBehind = c.maxWidth >= 900;
+            // Narrow windows: the actions become icons (with tooltips, so they
+            // stay labelled) rather than pushing past the edge.
+            final iconActions = c.maxWidth < 760;
+            Future<void> copyEndpoint() async {
+              await Clipboard.setData(ClipboardData(text: endpoint));
+              if (context.mounted) {
+                showMessage(
+                  context,
+                  'Copied $endpoint. In the Electrum wallet, enter '
+                  '$walletServer.',
+                );
+              }
+            }
+
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: c.maxWidth * 0.3),
+                  child: Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: DashText.title(context),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Flexible(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StatusSwap(
+                        stateKey: short.label,
+                        child: DashTag(
+                          short.label,
+                          tone: tone,
+                          leading: tone == DashTone.neutral
+                              ? null
+                              : statusGlyph(
+                                  context,
+                                  tone: tone,
+                                  active: StatusLabels.isActive(short),
+                                  size: 12,
+                                  color: tone.colors(context).fg,
+                                ),
+                        ),
+                      ),
+                      if (showHeight && chain != null)
+                        meta(
+                          DashIcons.height,
+                          'Height: ${formatInt(chain.headerHeight)}',
+                        ),
+                      if (progress case final p?
+                          when showBehind && chain != null && p.behind > 0)
+                        meta(
+                          DashIcons.behindBy,
+                          'Behind by: ${p.tipIsEstimate ? '~' : ''}'
+                          '${formatCompact(p.behind)}',
+                        ),
+                      Container(
+                        width: 1,
+                        height: 32,
+                        margin: const EdgeInsets.symmetric(horizontal: 16),
+                        color: t.border,
+                      ),
+                      if (iconActions) ...[
+                        TitleBarControl(
+                          child: IconButton(
+                            tooltip: 'Copy Endpoint: $endpoint',
+                            onPressed: copyEndpoint,
+                            icon: DashSvg(
+                              DashIcons.copy,
+                              size: 20,
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        ),
+                        TitleBarControl(
+                          child: IconButton(
+                            tooltip: 'Logs',
+                            onPressed: () => context.go('/logs'),
+                            icon: DashSvg(
+                              DashIcons.logs,
+                              size: 20,
+                              color: t.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ] else ...[
+                        TitleBarControl(
+                          child: DashButton(
+                            'Copy Endpoint',
+                            height: 32,
+                            asset: DashIcons.copy,
+                            tooltip:
+                                'Copy the Electrum address for wallets: '
+                                '$endpoint\nIn the Electrum wallet, enter '
+                                '$walletServer',
+                            onPressed: copyEndpoint,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TitleBarControl(
+                          child: DashButton(
+                            'Logs',
+                            height: 32,
+                            asset: DashIcons.logs,
+                            onPressed: () => context.go('/logs'),
+                          ),
+                        ),
+                      ],
+                      const SizedBox(width: 12),
+                      TitleBarControl(
+                        child: IconButton(
+                          tooltip: 'Settings',
+                          onPressed: () => context.go('/settings'),
+                          icon: DashSvg(
+                            DashIcons.gear,
+                            size: 24,
+                            color: t.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// The phone header: the section's title and the node's status. Copy
+/// Endpoint, Logs and Settings are in the "More" menu.
+class _MobileHeader extends ConsumerWidget {
+  const _MobileHeader({required this.title});
+  final String title;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.dash;
+    final status = ref.watch(nodeControllerProvider);
+    final readiness = ref.watch(nodeReadinessProvider);
+    final short = StatusLabels.short(readiness, status);
+    final tone = DashToneColors.of(short.tone);
     return Container(
-      height: 82,
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      height: 56,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: t.surface,
         border: Border(bottom: BorderSide(color: t.border)),
       ),
-      child: LayoutBuilder(
-        builder: (context, c) {
-          // Below these widths the figures would show only as ellipses.
-          final showHeight = c.maxWidth >= 760;
-          final showBehind = c.maxWidth >= 900;
-          // Narrow windows: the actions become icons (with tooltips, so they
-          // stay labelled) rather than pushing past the edge.
-          final iconActions = c.maxWidth < 760;
-          Future<void> copyEndpoint() async {
-            await Clipboard.setData(ClipboardData(text: endpoint));
-            if (context.mounted) showMessage(context, 'Copied $endpoint');
-          }
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: DashText.title(context).copyWith(fontSize: 20),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          StatusSwap(
+            stateKey: short.label,
+            child: DashTag(
+              short.label,
+              tone: tone,
+              leading: tone == DashTone.neutral
+                  ? null
+                  : statusGlyph(
+                      context,
+                      tone: tone,
+                      active: StatusLabels.isActive(short),
+                      size: 12,
+                      color: tone.colors(context).fg,
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: c.maxWidth * 0.3),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    title,
+/// Bottom navigation on a phone: the four sections used most, and More for
+/// the rest. Every target is at least 48 px tall.
+class _MobileNav extends StatelessWidget {
+  const _MobileNav({required this.location, required this.destinations});
+  final String location;
+  final List<_Destination> destinations;
+
+  static const _primary = ['/node', '/sync', '/peers', '/wallet'];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.dash;
+    final main = [
+      for (final path in _primary)
+        destinations.firstWhere((d) => d.path == path),
+    ];
+    final inMore = !main.any((d) => location.startsWith(d.path));
+    Widget item({
+      required String label,
+      required String asset,
+      required bool selected,
+      required VoidCallback onTap,
+    }) {
+      final color = selected ? t.brand : t.textSecondary;
+      return Expanded(
+        child: Semantics(
+          selected: selected,
+          button: true,
+          label: label,
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 56,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  dashGlyph(context, asset: asset, size: 22, color: color),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: DashText.title(context),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                      color: color,
+                    ),
                   ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Material(
+      color: t.surface,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: t.border)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Row(
+            children: [
+              for (final d in main)
+                item(
+                  label: d.label,
+                  asset: d.asset,
+                  selected: location.startsWith(d.path),
+                  onTap: () => context.go(d.path),
                 ),
+              item(
+                label: 'More',
+                asset: DashIcons.settings,
+                selected: inMore,
+                onTap: () => _showMore(context, destinations),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  static Future<void> _showMore(
+    BuildContext context,
+    List<_Destination> destinations,
+  ) {
+    final t = context.dash;
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: t.surface,
+      shape: const RoundedRectangleBorder(),
+      builder: (_) => _MoreSheet(
+        destinations: [
+          for (final d in destinations)
+            if (!_primary.contains(d.path)) d,
+        ],
+      ),
+    );
+  }
+}
+
+/// The destinations that do not fit the bottom bar, the Electrum endpoint
+/// and the node's status and network.
+class _MoreSheet extends ConsumerWidget {
+  const _MoreSheet({required this.destinations});
+  final List<_Destination> destinations;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final t = context.dash;
+    final electrum = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumAddress),
+    );
+    final endpoint = 'tcp://$electrum';
+    final walletServer = ref.watch(
+      settingsControllerProvider.select((s) => s.electrumWalletServer),
+    );
+    Widget row({
+      required String label,
+      required String asset,
+      required VoidCallback onTap,
+      String? hint,
+    }) => InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          child: Row(
+            children: [
+              dashGlyph(
+                context,
+                asset: asset,
+                size: 22,
+                color: t.textSecondary,
               ),
               const SizedBox(width: 16),
-              Flexible(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StatusSwap(
-                      stateKey: short.label,
-                      child: DashTag(
-                        short.label,
-                        tone: tone,
-                        leading: tone == DashTone.neutral
-                            ? null
-                            : statusGlyph(
-                                context,
-                                tone: tone,
-                                active: StatusLabels.isActive(short),
-                                size: 12,
-                                color: tone.colors(context).fg,
-                              ),
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w500,
+                        color: t.textPrimary,
                       ),
                     ),
-                    if (showHeight && chain != null)
-                      meta(
-                        DashIcons.height,
-                        'Height: ${formatInt(chain.headerHeight)}',
+                    if (hint != null)
+                      Text(
+                        hint,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: DashText.small(context),
                       ),
-                    if (progress case final p?
-                        when showBehind && chain != null && p.behind > 0)
-                      meta(
-                        DashIcons.behindBy,
-                        'Behind by: ${p.tipIsEstimate ? '~' : ''}'
-                        '${formatCompact(p.behind)}',
-                      ),
-                    Container(
-                      width: 1,
-                      height: 32,
-                      margin: const EdgeInsets.symmetric(horizontal: 16),
-                      color: t.border,
-                    ),
-                    if (iconActions) ...[
-                      IconButton(
-                        tooltip: 'Copy Endpoint: $endpoint',
-                        onPressed: copyEndpoint,
-                        icon: DashSvg(
-                          DashIcons.copy,
-                          size: 20,
-                          color: t.textSecondary,
-                        ),
-                      ),
-                      IconButton(
-                        tooltip: 'Logs',
-                        onPressed: () => context.go('/logs'),
-                        icon: DashSvg(
-                          DashIcons.logs,
-                          size: 20,
-                          color: t.textSecondary,
-                        ),
-                      ),
-                    ] else ...[
-                      DashButton(
-                        'Copy Endpoint',
-                        height: 32,
-                        asset: DashIcons.copy,
-                        tooltip:
-                            'Copy the Electrum address for wallets: $endpoint',
-                        onPressed: copyEndpoint,
-                      ),
-                      const SizedBox(width: 8),
-                      DashButton(
-                        'Logs',
-                        height: 32,
-                        asset: DashIcons.logs,
-                        onPressed: () => context.go('/logs'),
-                      ),
-                    ],
-                    const SizedBox(width: 12),
-                    IconButton(
-                      tooltip: 'Settings',
-                      onPressed: () => context.go('/settings'),
-                      icon: DashSvg(
-                        DashIcons.gear,
-                        size: 24,
-                        color: t.textSecondary,
-                      ),
-                    ),
                   ],
                 ),
               ),
             ],
-          );
-        },
+          ),
+        ),
+      ),
+    );
+
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 8),
+          for (final d in destinations)
+            row(
+              label: d.label,
+              asset: d.asset,
+              onTap: () {
+                Navigator.of(context).pop();
+                context.go(d.path);
+              },
+            ),
+          row(
+            label: 'Copy Endpoint',
+            asset: DashIcons.copy,
+            hint: endpoint,
+            onTap: () async {
+              await Clipboard.setData(ClipboardData(text: endpoint));
+              if (context.mounted) {
+                Navigator.of(context).pop();
+                showMessage(
+                  context,
+                  'Copied $endpoint. In the Electrum wallet, enter '
+                  '$walletServer.',
+                );
+              }
+            },
+          ),
+          Container(
+            margin: const EdgeInsets.only(top: 8),
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: t.border)),
+            ),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+            child: const _SidebarFooter(iconsOnly: false, showToggle: false),
+          ),
+        ],
       ),
     );
   }

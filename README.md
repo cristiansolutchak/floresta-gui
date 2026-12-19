@@ -1,8 +1,26 @@
-# Floresta Desktop
+# floresta-gui
+
+<p align="center"><img src=".github/screenshots/cover.jpg" alt="Floresta: your own Bitcoin node, no terminal, on your desktop or your Umbrel. The app's Sync screen in the light theme and Overview in the dark theme." width="100%"></p>
 
 A desktop app for running and managing a [Floresta](https://github.com/getfloresta/Floresta) Bitcoin node without the terminal. It installs `florestad` from signed builds, guides setup, starts and stops the node, shows sync, peers and logs, and follows watch-only wallets.
 
-> **Status: pre-release (v0.0.1-beta).** Downloads are on the [Releases](https://github.com/cristiansolutchak/floresta-desktop/releases) page; see [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
+> **Status: release candidate (v0.0.1-rc.1).** Downloads are on the [Releases](https://github.com/cristiansolutchak/floresta-gui/releases) page, and [INSTALL.md](INSTALL.md) shows how to install them on macOS, Linux, Windows and Umbrel; see [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
+
+## Screenshots
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/overview-dark.png"><img src=".github/screenshots/overview-light.png" alt="Overview of a synced mainnet node"></picture><br>**Overview:** node status, sync, backfill, peers and services. | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/sync-dark.png"><img src=".github/screenshots/sync-light.png" alt="Sync screen during Swift Sync"></picture><br>**Sync:** each step of the sync, here Swift Sync processing blocks in parallel. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/peers-dark.png"><img src=".github/screenshots/peers-light.png" alt="Peers screen"></picture><br>**Peers:** connected nodes, with Add Peer. | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/wallet-dark.png"><img src=".github/screenshots/wallet-light.png" alt="Watch-only wallet with a sample regtest wallet"></picture><br>**Wallet:** watch-only balances and addresses from public descriptors. |
+| <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/logs-dark.png"><img src=".github/screenshots/logs-light.png" alt="Logs screen with the node output"></picture><br>**Logs:** the node's output, filtered by Sync, Network, Wallet, RPC and Electrum. | <picture><source media="(prefers-color-scheme: dark)" srcset=".github/screenshots/welcome-dark.png"><img src=".github/screenshots/welcome-light.png" alt="Welcome screen of the setup wizard"></picture><br>**Setup:** a wizard installs Floresta and sets up the node. |
+
+**Light and dark themes:** the app follows your system's appearance.
+
+| Light | Dark |
+|---|---|
+| <img src=".github/screenshots/overview-light.png" alt="Overview in the light theme"> | <img src=".github/screenshots/overview-dark.png" alt="Overview in the dark theme"> |
+
+The screens are rendered from the app with sample data ([`test/readme_screenshots_test.dart`](test/readme_screenshots_test.dart)). The first table matches GitHub's light or dark theme to yours.
 
 ## Features
 
@@ -17,7 +35,7 @@ A desktop app for running and managing a [Floresta](https://github.com/getflores
   - **Swift Sync** (default for new mainnet and signet nodes): downloads a hints file, then processes blocks from the first one in parallel, without Utreexo proofs.
   - **Fast Start:** starts from the Utreexo state built into Floresta.
   - **Full validation.**
-- **Runs the node as a child process.** JSON-RPC is bound to `127.0.0.1` only, since it has no authentication, and the data folder is private to your user. The app stops the node cleanly and reconnects to one it left running.
+- **Runs the node as a child process.** JSON-RPC is bound to `127.0.0.1` only, the app logs in with the node's cookie file, and the data folder is private to your user. The app stops the node cleanly and reconnects to one it left running.
 - **Dashboard:**
   - Overview and Sync, with progress that keeps blocks the node verified apart from what it accepted;
   - Peers, with Add Peer;
@@ -33,9 +51,10 @@ A desktop app for running and managing a [Floresta](https://github.com/getflores
 |---|---|
 | macOS 11+ (Apple Silicon and Intel) | Tested on Apple Silicon; Intel builds tested under Rosetta only. |
 | Linux arm64 and x64 (glibc 2.34+) | Tested in Debian 12 containers. Other distributions are untested. |
-| Windows 10+ x64 | Builds in CI; not tested on Windows. No in-app updates. |
+| Windows 10+ x64 | Built, packaged and opened on a Windows Server 2022 CI runner, where the integration tests install and run `florestad` v0.10.0. Not yet tried on a Windows 10 or 11 PC. No in-app updates. |
+| Docker (linux/amd64, linux/arm64) | Image run with Docker on both; not yet tried on an Umbrel device. |
 
-The `florestad` builds the app installs are from Floresta `master` at commit `3a47993` (it reports `v0.9.0`; it includes Swift Sync, which the `v0.9.1` tag lacks). They are published, with their build records, in [floresta-gui-release](https://github.com/cristiansolutchak/floresta-gui-release).
+The `florestad` builds the app installs are Floresta `v0.10.0` (tag `cff054c`), which includes Swift Sync. They are published, with their build records, in [floresta-gui-release](https://github.com/cristiansolutchak/floresta-gui-release).
 
 ## Prerequisites
 
@@ -71,10 +90,32 @@ On Windows: `tool\windows\build_app.ps1 production`, then `tool\windows\package_
 
 ## Installing a packaged build
 
+Step by step for every platform, with checksums, the first start, updates and removal: [INSTALL.md](INSTALL.md). In short:
+
 - **macOS:** open the `.dmg` and drag Floresta to Applications. The app is not yet signed with an Apple Developer ID, so the first launch needs System Settings → Privacy & Security → **Open Anyway**.
-- **Linux:** run `sudo apt install ./floresta-desktop_<version>_<arch>.deb`. Alternatively, unpack the `.tar.gz` into a folder you own and run `floresta-desktop/floresta_desktop`; that copy updates itself.
+- **Linux:** run `sudo apt install ./floresta-gui_<version>_<arch>.deb`. Alternatively, unpack the `.tar.gz` into a folder you own and run `floresta-gui/floresta_gui`; that copy updates itself.
+- **Windows:** unpack the `.zip` and run `floresta_gui.exe`. The app is not code-signed, so Windows may warn about an unknown publisher. It does not update itself yet: download new versions from the Releases page.
 
 Node data lives in `~/.floresta/` (one folder per network) unless you choose another folder. Removing the app never deletes it.
+
+## Running on a home server (Docker)
+
+The same app also runs in a browser. A small server (`bin/floresta_server.dart`, no Flutter) runs `florestad` and serves the web build; the `Dockerfile` puts both, with the published `florestad` (pinned by sha256), in one image for linux/amd64 and linux/arm64:
+
+```bash
+docker buildx build --platform linux/arm64 --load -t floresta-gui .
+docker run -d --name floresta -p 127.0.0.1:8080:8080 -v floresta-data:/data floresta-gui
+```
+
+Then open `http://127.0.0.1:8080`. All data lives in the `/data` volume. The server has no login of its own, so publish the port only to a network you trust, or behind a proxy that authenticates (as a home-server platform does). florestad's RPC and Electrum ports stay inside the container. In the browser the app cannot install or update `florestad`, choose folders or ports, or save files: the image decides those.
+
+The image is also published for linux/amd64 and linux/arm64 as `ghcr.io/cristiansolutchak/floresta-gui:<version>`.
+
+### Umbrel
+
+This repository is also an Umbrel community app store. In umbrelOS, open the App Store, go to Community App Stores, add `https://github.com/cristiansolutchak/floresta-gui` and install **Floresta**. It runs the published image behind Umbrel's app proxy, which adds Umbrel's login, and keeps the node's data in the app's data folder.
+
+umbrelOS reads the store from the default branch: `umbrel-app-store.yml` and the app in [`floresta/`](floresta). The store was checked with umbrelOS's own manifest code and the app run the way umbrelOS runs apps (its network, container name, data folder and gateway settings), but it has not been tried on an Umbrel device yet.
 
 ## Tests
 

@@ -1,19 +1,21 @@
 @TestOn('mac-os || linux')
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:blockchain_utils/blockchain_utils.dart'
     hide Either, Left, Right;
-import 'package:floresta_desktop/core/platform/app_paths.dart';
-import 'package:floresta_desktop/core/platform/host_platform.dart';
-import 'package:floresta_desktop/features/installation/data/artifact_downloader.dart';
-import 'package:floresta_desktop/features/installation/data/release_source.dart';
-import 'package:floresta_desktop/features/installation/data/release_trust_store.dart';
-import 'package:floresta_desktop/features/installation/data/signed_manifest.dart';
-import 'package:floresta_desktop/features/installation/domain/floresta_version.dart';
-import 'package:floresta_desktop/features/installation/domain/installation.dart';
-import 'package:floresta_desktop/features/installation/domain/release_manifest.dart';
+import 'package:floresta_gui/core/platform/app_paths.dart';
+import 'package:floresta_gui/core/platform/host_platform.dart';
+import 'package:floresta_gui/features/installation/data/artifact_downloader.dart';
+import 'package:floresta_gui/features/installation/data/release_source.dart';
+import 'package:floresta_gui/features/installation/data/release_trust_store.dart';
+import 'package:floresta_gui/features/installation/data/signed_manifest.dart';
+import 'package:floresta_gui/features/installation/domain/app_update.dart';
+import 'package:floresta_gui/features/installation/domain/floresta_version.dart';
+import 'package:floresta_gui/features/installation/domain/installation.dart';
+import 'package:floresta_gui/features/installation/domain/release_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../helpers/local_artifact_server.dart';
@@ -99,6 +101,40 @@ void main() {
         productionKeys: const [],
       )!;
       expect(s.redirectHosts, {'assets.example', 'cdn.example'});
+    });
+
+    // florestad v0.10.0 needs the RPC cookie, which 0.0.1-beta does not send,
+    // and the beta ignores minAppVersion: its manifest must stay as it is.
+    // The beta cannot update itself to the renamed app either (CHANGELOG), so
+    // it must never be offered one: production reads its own app manifest
+    // too, and the beta's (`app/manifest.json`) stays unpublished.
+    test('production reads its own florestad and app manifests', () {
+      const betaFlorestad =
+          'https://raw.githubusercontent.com/cristiansolutchak/'
+          'floresta-gui-release/main/florestad/manifest.json';
+      final config =
+          jsonDecode(File('config/release/production.json').readAsStringSync())
+              as Map<String, Object?>;
+      final source = ReleaseSource.resolve(
+        manifestUrl: config['FLORESTA_RELEASE_MANIFEST_URL']! as String,
+        appManifestUrl: config['FLORESTA_APP_MANIFEST_URL']! as String,
+        productionKeys: const [TrustedReleaseKey(id: 'k', publicKeyHex: '')],
+      )!;
+      expect(source.manifestUrl.toString(), isNot(betaFlorestad));
+      expect(
+        source.manifestUrl.toString(),
+        endsWith('/florestad/rpc-cookie/manifest.json'),
+      );
+      // The beta derives its app manifest from its florestad one.
+      expect(
+        source.appManifestUrl,
+        isNot(Uri.parse(betaFlorestad).resolve('../app/manifest.json')),
+      );
+      expect(
+        source.appManifestUrl.toString(),
+        endsWith('/app/floresta-gui/manifest.json'),
+      );
+      expect(config['FLORESTA_DEV_RELEASE_KEY'], isNull);
     });
 
     test('this build has no compiled-in source', () {
@@ -231,6 +267,50 @@ void main() {
         ..createSync(recursive: true)
         ..writeAsStringSync('{broken');
       expect((await store.read()).isLeft(), isTrue);
+    });
+  });
+
+  group('ReleaseManifest.minAppVersion', () {
+    Map<String, Object?> payload([Object? min]) => {
+      'type': ReleaseManifest.type,
+      'schema': 2,
+      'serial': 6,
+      'issued': '2026-10-01T00:00:00Z',
+      'expires': '2027-10-01T00:00:00Z',
+      'version': '0.10.0',
+      'upstreamTag': 'v0.10.0',
+      'upstreamCommit': 'cff054c5d5eca0d703198ca5f3007c9edc7af664',
+      'artifacts': <Object?>[],
+      if (min != null) 'minAppVersion': min,
+    };
+    final base = Uri.parse('https://r.example/');
+    ReleaseManifest parse([Object? min]) =>
+        ReleaseManifest.parse(payload(min), base).toNullable()!;
+    AppVersion app(String v) => AppVersion.tryParse(v)!;
+
+    test('a manifest without it accepts any app (schema 2 unchanged)', () {
+      expect(parse().minAppVersion, isNull);
+      expect(parse().checkAppCompatibility(app('0.0.1-beta')).isRight(), true);
+    });
+
+    test('an older app refuses and a newer or equal one accepts', () {
+      final m = parse('0.1.0-rc.1');
+      expect(m.minAppVersion, app('0.1.0-rc.1'));
+      expect(m.checkAppCompatibility(app('0.0.1-beta')).isLeft(), isTrue);
+      expect(m.checkAppCompatibility(app('0.1.0-rc.1')).isRight(), isTrue);
+      expect(m.checkAppCompatibility(app('0.1.0')).isRight(), isTrue);
+    });
+
+    test('the refusal says to update the app and that nothing changed', () {
+      final f = parse(
+        '0.1.0-rc.1',
+      ).checkAppCompatibility(app('0.0.1-beta')).getLeft().toNullable()!;
+      expect(f.message, contains('0.1.0-rc.1'));
+      expect(f.recovery, contains('Update the app'));
+    });
+
+    test('a malformed value is a bad manifest, not "no minimum"', () {
+      expect(ReleaseManifest.parse(payload('soon'), base).isLeft(), isTrue);
     });
   });
 

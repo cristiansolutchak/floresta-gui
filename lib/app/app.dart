@@ -3,9 +3,11 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/platform/capabilities.dart';
 import '../features/node/presentation/node_controller.dart';
 import 'brand/startup_splash.dart';
 import 'router/app_router.dart';
+import 'shell/window_chrome.dart';
 import 'theme/app_theme.dart';
 
 class FlorestaApp extends ConsumerStatefulWidget {
@@ -27,6 +29,9 @@ class _FlorestaAppState extends ConsumerState<FlorestaApp> {
   /// Stops a node this app started before quitting, so florestad is not
   /// left running orphaned and its state is flushed cleanly.
   Future<AppExitResponse> _onExitRequested() async {
+    if (!ref.read(platformCapabilitiesProvider).stopsNodeOnExit) {
+      return AppExitResponse.exit;
+    }
     final manager = ref.read(nodeProcessManagerProvider);
     if (manager.state.isActive) await manager.stop();
     return AppExitResponse.exit;
@@ -47,8 +52,9 @@ class _FlorestaAppState extends ConsumerState<FlorestaApp> {
       darkTheme: AppTheme.dark(),
       themeMode: ThemeMode.system,
       routerConfig: ref.watch(appRouterProvider),
-      builder: (context, child) =>
-          StartupSplash(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => StartupSplash(
+        child: TitleBarStrip(child: child ?? const SizedBox.shrink()),
+      ),
     );
   }
 }

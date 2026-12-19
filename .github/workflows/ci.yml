@@ -1,5 +1,5 @@
-# Checks every push and pull request: formatting, analysis and tests on
-# Linux, release builds of the app on macOS, Linux and Windows, and a scan of
+# Checks every push and pull request: formatting, analysis, tests and a web
+# build on Linux, release builds of the app on macOS, Linux and Windows, and a scan of
 # the dependencies for known vulnerabilities. The opt-in real-node suites
 # (test/integration, integration_test) need local tools and are not run here.
 name: CI
@@ -33,6 +33,9 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed lib test integration_test
       - run: flutter analyze
       - run: flutter test test
+      # The same app also builds for the web (the planned Umbrel version):
+      # keep it compiling.
+      - run: flutter build web --release
 
   build:
     name: Build (${{ matrix.os }})

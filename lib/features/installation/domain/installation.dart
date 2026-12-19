@@ -36,6 +36,28 @@ class FlorestaInstallation extends Equatable {
   /// from the signed manifest; null for any other florestad.
   final String? upstreamRef;
 
+  Map<String, Object?> toJson() => {
+    'executablePath': executablePath,
+    'source': source.name,
+    'version': version.toJson(),
+    'swiftSync': swiftSync,
+    'upstreamRef': upstreamRef,
+  };
+
+  static FlorestaInstallation fromJson(Map<String, Object?> j) =>
+      FlorestaInstallation(
+        executablePath: '${j['executablePath']}',
+        source: ExecutableSource.values.firstWhere(
+          (s) => s.name == j['source'],
+          orElse: () => ExecutableSource.configured,
+        ),
+        version: FlorestaVersion.fromJson(
+          (j['version']! as Map).cast<String, Object?>(),
+        ),
+        swiftSync: j['swiftSync'] == true,
+        upstreamRef: j['upstreamRef'] as String?,
+      );
+
   /// The version as people should read it. A pinned master build prints the
   /// last version on master (`florestad v0.9.0`) although it is newer than
   /// v0.9.1, so its commit is shown too: "v0.9.0 (master 3a47993)".

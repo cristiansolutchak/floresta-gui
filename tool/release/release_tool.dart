@@ -5,7 +5,7 @@
 //
 //   dart run tool/release/release_tool.dart keygen   --out <seed file>
 //   dart run tool/release/release_tool.dart pubkey   --key <seed file>
-//   dart run tool/release/release_tool.dart manifest --artifacts <dir> --serial <n> [--valid-days 90]
+//   dart run tool/release/release_tool.dart manifest --artifacts <dir> --serial <n> [--valid-days 90] [--min-app-version <x.y.z[-pre]>]
 //   dart run tool/release/release_tool.dart app-manifest --artifacts <dir> --version <x.y.z> --serial <n> [--notes <text>] [--valid-days 90]
 //   dart run tool/release/release_tool.dart sign     --artifacts <dir> --key <seed file> [--key-id dev]
 //   dart run tool/release/release_tool.dart assemble --artifacts <dir> --signature <64-byte file> --key-id <id>
@@ -19,9 +19,9 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:blockchain_utils/blockchain_utils.dart';
-import 'package:floresta_desktop/features/installation/data/signed_manifest.dart';
-import 'package:floresta_desktop/features/installation/domain/app_update.dart';
-import 'package:floresta_desktop/features/installation/domain/release_manifest.dart';
+import 'package:floresta_gui/features/installation/data/signed_manifest.dart';
+import 'package:floresta_gui/features/installation/domain/app_update.dart';
+import 'package:floresta_gui/features/installation/domain/release_manifest.dart';
 
 Never _die(String message) {
   stderr.writeln('release_tool: $message');
@@ -84,6 +84,10 @@ void _manifest(Map<String, String> f) {
   final dir = Directory(_need(f, 'artifacts'));
   final serial = int.parse(_need(f, 'serial'));
   final validDays = int.parse(f['valid-days'] ?? '90');
+  final minApp = f['min-app-version'];
+  if (minApp != null && AppVersion.tryParse(minApp) == null) {
+    _die('--min-app-version "$minApp" is not a version like 0.1.0-rc.1');
+  }
   final infos = [
     for (final e in dir.listSync()..sort((a, b) => a.path.compareTo(b.path)))
       if (e is File && e.path.endsWith('.build-info.json'))
@@ -132,6 +136,9 @@ void _manifest(Map<String, String> f) {
     // `master@<sha>` for a pinned master build, whose --version still says
     // the last version on master; the app shows it next to the version.
     if (first['upstreamRef'] case final String ref) 'upstreamRef': ref,
+    // Oldest app that can run this florestad. Set it whenever the
+    // florestad needs something the app does (v0.10.0: the RPC cookie).
+    if (minApp != null) 'minAppVersion': minApp,
     'artifacts': artifacts,
   };
   final out = File('${dir.path}/payload.json');
@@ -233,8 +240,8 @@ void _check(Directory dir, String keyId, String publicKeyHex) {
 /// Writes `<dir>/payload.json` for an app release from the
 /// packages made by tool/package_macos.sh and tool/package_linux.sh:
 /// `Floresta-<v>-macos-<arch>[-unsigned].zip`,
-/// `floresta-desktop-<v>-linux-<arm64|x64>.tar.gz`,
-/// `floresta-desktop_<v>_<arm64|amd64>.deb`.
+/// `floresta-gui-<v>-linux-<arm64|x64>.tar.gz`,
+/// `floresta-gui_<v>_<arm64|amd64>.deb`.
 void _appManifest(Map<String, String> f) {
   final dir = Directory(_need(f, 'artifacts'));
   final version = _need(f, 'version');
@@ -248,12 +255,12 @@ void _appManifest(Map<String, String> f) {
       (m) => m[1]!,
     ),
     (
-      RegExp('^floresta-desktop-$v-linux-(arm64|x64)\\.tar\\.gz\$'),
+      RegExp('^floresta-gui-$v-linux-(arm64|x64)\\.tar\\.gz\$'),
       'linux-tar-gz',
       (m) => m[1]!,
     ),
     (
-      RegExp('^floresta-desktop_${v}_(arm64|amd64)\\.deb\$'),
+      RegExp('^floresta-gui_${v}_(arm64|amd64)\\.deb\$'),
       'linux-deb',
       (m) => m[1] == 'amd64' ? 'x64' : 'arm64',
     ),

@@ -259,22 +259,34 @@ class KeyValueRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final valueText = SelectableText(
+      value,
+      style: mono ? monoStyle(context) : context.text.bodyMedium,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 180,
-            child: Text(label, style: context.text.bodySmall),
-          ),
-          Expanded(
-            child: SelectableText(
-              value,
-              style: mono ? monoStyle(context) : context.text.bodyMedium,
-            ),
-          ),
-        ],
+      // On a phone the label sits above its value: side by side, a long
+      // value (an address, a path) would be squeezed into a few characters.
+      child: LayoutBuilder(
+        builder: (context, box) => box.maxWidth < 420
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, style: context.text.bodySmall),
+                  const SizedBox(height: 2),
+                  valueText,
+                ],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 180,
+                    child: Text(label, style: context.text.bodySmall),
+                  ),
+                  Expanded(child: valueText),
+                ],
+              ),
       ),
     );
   }

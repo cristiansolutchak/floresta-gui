@@ -1,4 +1,4 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod/riverpod.dart';
 
 import '../../core/providers.dart';
 
@@ -13,10 +13,10 @@ class SidebarCompact extends Notifier<bool> {
   static const key = 'ui.sidebarCompact';
 
   @override
-  bool build() => ref.watch(sharedPreferencesProvider).getBool(key) ?? false;
+  bool build() => ref.watch(preferencesStoreProvider).getBool(key) ?? false;
 
   Future<void> toggle() async {
     state = !state;
-    await ref.read(sharedPreferencesProvider).setBool(key, state);
+    await ref.read(preferencesStoreProvider).setBool(key, state);
   }
 }

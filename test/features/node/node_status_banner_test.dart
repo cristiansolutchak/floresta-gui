@@ -1,9 +1,10 @@
-import 'package:floresta_desktop/features/node/domain/node_process_state.dart';
-import 'package:floresta_desktop/features/node/domain/node_readiness.dart';
-import 'package:floresta_desktop/features/node/domain/node_status.dart';
-import 'package:floresta_desktop/features/node/presentation/node_status_banner.dart';
-import 'package:floresta_desktop/features/node/presentation/status_labels.dart';
-import 'package:floresta_desktop/shared/widgets/common.dart';
+import 'package:floresta_gui/features/node/domain/node_process_state.dart';
+import 'package:floresta_gui/features/node/domain/node_readiness.dart';
+import 'package:floresta_gui/features/node/domain/node_status.dart';
+import 'package:floresta_gui/features/node/domain/swift_sync.dart';
+import 'package:floresta_gui/features/node/presentation/node_status_banner.dart';
+import 'package:floresta_gui/features/node/presentation/status_labels.dart';
+import 'package:floresta_gui/shared/widgets/common.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 String _message(
@@ -19,6 +20,41 @@ String _message(
 );
 
 void main() {
+  group('bannerHeadline', () {
+    test('says the state in plain words, not an all-caps code', () {
+      expect(bannerHeadline('Syncing'), 'Your node is synchronizing');
+      expect(bannerHeadline('Synced'), 'Your node is synchronized');
+      expect(bannerHeadline('Stalled'), 'Sync needs attention');
+      expect(bannerHeadline('Stopped'), 'Your node is stopped');
+      expect(bannerHeadline('Error'), 'Your node stopped unexpectedly');
+    });
+
+    test('every state the banner can show has its own headline', () {
+      const labels = [
+        'Syncing',
+        'Synced',
+        'Behind',
+        'Stalled',
+        'Stopped',
+        'Starting',
+        'Stopping',
+        'Preparing',
+        'Port in use',
+        'Wrong network',
+        'Error',
+      ];
+      final headlines = {for (final l in labels) bannerHeadline(l)};
+      expect(headlines, hasLength(labels.length));
+      for (final l in labels) {
+        expect(bannerHeadline(l), isNot(l));
+      }
+    });
+
+    test('an unknown label is shown as it is', () {
+      expect(bannerHeadline('Something new'), 'Something new');
+    });
+  });
+
   group('bannerMessage (Overview and Sync share it)', () {
     test('"leave it running in the background" only while syncing', () {
       const background = 'leave it running in the background';
@@ -60,6 +96,68 @@ void main() {
         ).label,
         'Stopped',
       );
+    });
+  });
+
+  group('a stop in progress', () {
+    // florestad keeps answering RPC while it shuts down, so the node still
+    // looks reachable and syncing; the label must say Stopping anyway.
+    const stopping = NodeStatus(
+      process: ProcessStopping(42),
+      api: ApiReachability.reachable,
+    );
+
+    test('wins over the readiness of the last RPC answer', () {
+      for (final stage in [
+        ReadinessStage.swiftSyncing,
+        ReadinessStage.validatingBlocks,
+        ReadinessStage.ready,
+      ]) {
+        final short = StatusLabels.short(NodeReadiness(stage), stopping);
+        expect(short.label, 'Stopping', reason: '$stage');
+        expect(StatusLabels.isActive(short), isTrue);
+      }
+    });
+
+    test('the banner says so and promises no background syncing', () {
+      final message = _message('Stopping', status: stopping);
+      expect(message, contains('shutting down'));
+      expect(message, isNot(contains('background')));
+      expect(bannerHeadline('Stopping'), 'Your node is stopping');
+    });
+  });
+
+  group('stop and restart confirmations', () {
+    final running = NodeStatus(
+      process: ProcessRunning(42, DateTime(2026, 12, 3)),
+    );
+
+    test('outside Swift Sync, progress is kept', () {
+      expect(stopMessage(running), contains('Sync progress is kept'));
+      expect(restartMessage(running), isNot(contains('Swift Sync')));
+    });
+
+    test('during Swift Sync, they say the work is lost (upstream keeps it in '
+        'memory only)', () {
+      final swift = running.copyWith(
+        swiftSync: const SwiftSyncProgress(
+          phase: SwiftSyncPhase.running,
+          processed: 45000,
+          stopHeight: 900000,
+        ),
+      );
+      final stop = stopMessage(swift);
+      expect(stop, isNot(contains('is kept and resumes')));
+      expect(stop, contains('45,000 blocks'));
+      expect(stop, contains('block 0'));
+      expect(restartMessage(swift), contains('starts again from block 0'));
+    });
+
+    test('a finished Swift Sync is kept like any other progress', () {
+      final done = running.copyWith(
+        swiftSync: const SwiftSyncProgress(phase: SwiftSyncPhase.finished),
+      );
+      expect(stopMessage(done), contains('Sync progress is kept'));
     });
   });
 }

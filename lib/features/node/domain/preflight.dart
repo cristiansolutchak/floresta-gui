@@ -30,6 +30,28 @@ class PreflightFacts extends Equatable {
   /// `bitcoin.conf`). florestad must never share a data directory with it.
   final bool looksLikeBitcoinCore;
 
+  Map<String, Object?> toJson() => {
+    'rpcPort': rpcPort,
+    'rpcPortFree': rpcPortFree,
+    'electrumPort': electrumPort,
+    'electrumPortFree': electrumPortFree,
+    'dataDir': dataDir,
+    'dataDirWritable': dataDirWritable,
+    'freeBytes': freeBytes,
+    'looksLikeBitcoinCore': looksLikeBitcoinCore,
+  };
+
+  static PreflightFacts fromJson(Map<String, Object?> j) => PreflightFacts(
+    rpcPort: (j['rpcPort']! as num).toInt(),
+    rpcPortFree: j['rpcPortFree'] == true,
+    electrumPort: (j['electrumPort']! as num).toInt(),
+    electrumPortFree: j['electrumPortFree'] == true,
+    dataDir: '${j['dataDir']}',
+    dataDirWritable: j['dataDirWritable'] as bool?,
+    freeBytes: (j['freeBytes'] as num?)?.toInt(),
+    looksLikeBitcoinCore: j['looksLikeBitcoinCore'] == true,
+  );
+
   @override
   List<Object?> get props => [
     rpcPort,
@@ -53,6 +75,18 @@ class DiskUsage extends Equatable {
   final String dataDir;
   final int? usedBytes;
   final int? freeBytes;
+
+  Map<String, Object?> toJson() => {
+    'dataDir': dataDir,
+    'usedBytes': usedBytes,
+    'freeBytes': freeBytes,
+  };
+
+  static DiskUsage fromJson(Map<String, Object?> j) => DiskUsage(
+    dataDir: '${j['dataDir']}',
+    usedBytes: (j['usedBytes'] as num?)?.toInt(),
+    freeBytes: (j['freeBytes'] as num?)?.toInt(),
+  );
 
   /// Same thresholds as the start check: below 1 GiB florestad may fail,
   /// below 5 GiB syncing may stop soon.

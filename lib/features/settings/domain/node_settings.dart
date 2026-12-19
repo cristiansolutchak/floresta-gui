@@ -128,6 +128,14 @@ class NodeSettings extends Equatable {
   /// `127.0.0.1:<port>`, as wallets are told to connect.
   String get electrumAddress => '127.0.0.1:$electrumPort';
 
+  /// The server as the Electrum wallet takes it: `host:port:t`, where `t`
+  /// asks for plain TCP. Without the letter Electrum assumes `s` (SSL), and
+  /// it rejects a `tcp://` URL (`ServerAddr.from_str_with_inference`,
+  /// `PREFERRED_NETWORK_PROTOCOL = 's'`, spesmilo/electrum
+  /// `electrum/interface.py`, master, read 2026-12-11). florestad's plain
+  /// port then logs a TLS handshake it cannot read.
+  String get electrumWalletServer => '$electrumAddress:t';
+
   Uri get rpcEndpoint => Uri.parse('http://127.0.0.1:$effectiveRpcPort/');
 
   /// The directory florestad actually writes to, mirroring upstream
@@ -137,6 +145,11 @@ class NodeSettings extends Equatable {
     final sub = network.dataSubdir;
     return sub == null ? base : '$base$separator$sub';
   }
+
+  /// The RPC cookie florestad writes at start
+  /// (`resolve_cookie_path(datadir, None)` = `<datadir>/.cookie`).
+  String cookiePath({required String? homeDir, String separator = '/'}) =>
+      '${effectiveDataDir(homeDir: homeDir, separator: separator)}$separator.cookie';
 
   /// Validates user-editable fields before they are saved.
   Either<Failure, NodeSettings> validate() {

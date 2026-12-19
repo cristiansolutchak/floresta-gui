@@ -1,11 +1,11 @@
-import 'package:shared_preferences/shared_preferences.dart';
+import '../../../core/storage/preferences_store.dart';
 
 /// Persists "a wallet rescan is owed" across app restarts, so a
 /// rescan requested during sync is not forgotten when the app closes.
 class RescanOwedStore {
   RescanOwedStore(this._prefs);
 
-  final SharedPreferences _prefs;
+  final PreferencesStore _prefs;
   static const _key = 'wallet.rescanOwedFrom';
 
   /// The owed rescan, or null when none is owed. `from` is null for "from

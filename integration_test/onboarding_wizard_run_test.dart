@@ -16,12 +16,13 @@ library;
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:floresta_desktop/app/app.dart';
-import 'package:floresta_desktop/core/providers.dart';
-import 'package:floresta_desktop/features/node/domain/node_status.dart';
-import 'package:floresta_desktop/features/node/presentation/node_controller.dart';
-import 'package:floresta_desktop/features/settings/domain/bitcoin_network.dart';
-import 'package:floresta_desktop/features/settings/presentation/settings_controller.dart';
+import 'package:floresta_gui/app/app.dart';
+import 'package:floresta_gui/core/providers.dart';
+import 'package:floresta_gui/core/storage/shared_preferences_store.dart';
+import 'package:floresta_gui/features/node/domain/node_status.dart';
+import 'package:floresta_gui/features/node/presentation/node_controller.dart';
+import 'package:floresta_gui/features/settings/domain/bitcoin_network.dart';
+import 'package:floresta_gui/features/settings/presentation/settings_controller.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,15 +76,17 @@ void main() {
         'settings.executablePath': _exe,
         'settings.dataDir': '${temp.path}/data',
       });
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = SharedPreferencesStore(
+        await SharedPreferences.getInstance(),
+      );
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
+            preferencesStoreProvider.overrideWithValue(prefs),
             environmentProvider.overrideWithValue({
               'HOME': '${temp.path}/home',
               'PATH': '/usr/bin:/bin',
-              'FLORESTA_DESKTOP_DATA_ROOT': '${temp.path}/app',
+              'FLORESTA_GUI_DATA_ROOT': '${temp.path}/app',
             }),
           ],
           child: const FlorestaApp(),
@@ -127,7 +130,7 @@ void main() {
       await _screenshot('02-install', tester);
       await tap('Continue');
 
-      await waitFor(find.text('Choose a network'));
+      await waitFor(find.text('Choose your Bitcoin network'));
       if (find.text(network.label).evaluate().isEmpty) {
         await tap('Test networks (advanced)');
       }
@@ -151,7 +154,7 @@ void main() {
       await tap('Next', shot: '06-services');
       await tap('Review configuration', shot: '07-review');
       _step('finishing the wizard with "Start Floresta now"');
-      await tap('Finish');
+      await tap('Start Floresta');
 
       final settings = container.read(settingsControllerProvider);
       expect(settings.onboardingComplete, isTrue);

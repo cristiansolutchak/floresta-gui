@@ -31,6 +31,26 @@ final class HintsExistingChain extends HintsOutcome {
   const HintsExistingChain();
 }
 
+Map<String, Object?> hintsOutcomeToJson(HintsOutcome o) => switch (o) {
+  HintsReady(:final stopHeight, :final downloaded) => {
+    'kind': 'ready',
+    'stopHeight': stopHeight,
+    'downloaded': downloaded,
+  },
+  HintsNotUsed() => {'kind': 'notUsed'},
+  HintsExistingChain() => {'kind': 'existingChain'},
+};
+
+HintsOutcome hintsOutcomeFromJson(Map<String, Object?> j) =>
+    switch (j['kind']) {
+      'ready' => HintsReady(
+        (j['stopHeight']! as num).toInt(),
+        downloaded: j['downloaded'] == true,
+      ),
+      'existingChain' => const HintsExistingChain(),
+      _ => const HintsNotUsed(),
+    };
+
 /// Bytes received so far; there is no total (the server sends no length).
 typedef HintsProgress = void Function(int received);
 

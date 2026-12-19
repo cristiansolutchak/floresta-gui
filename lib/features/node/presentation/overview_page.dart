@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../app/theme/dash_tokens.dart';
+import '../../../core/platform/capabilities.dart';
 import '../../../shared/format.dart';
 import '../../../shared/widgets/common.dart';
 import '../../../shared/widgets/dash.dart';
@@ -17,6 +18,7 @@ import '../domain/peer.dart';
 import '../domain/preflight.dart';
 import '../domain/swift_sync.dart';
 import '../domain/sync_progress.dart';
+import '../domain/utreexo_peer.dart';
 import 'node_controller.dart';
 import 'node_status_banner.dart';
 
@@ -53,7 +55,12 @@ class OverviewPage extends ConsumerWidget {
           const SizedBox(height: 16),
         ],
         if (status.process case final ProcessCrashed crashed) ...[
-          CrashNotice(crashed),
+          CrashNotice(
+            crashed,
+            canRepairWalletStore: ref
+                .watch(platformCapabilitiesProvider)
+                .canRepairWalletStore,
+          ),
           const SizedBox(height: 16),
         ],
         if (readiness.stalledFor case final idle?) ...[
@@ -165,6 +172,9 @@ class _SyncCard extends ConsumerWidget {
     final b = ref.watch(verificationBreakdownProvider);
     final fraction = p?.fraction;
     final live = p?.step == SyncStep.live;
+    final meaning = p == null
+        ? 'Needs the node API'
+        : fractionMeaning(p, snapshotApplied: b?.snapshotApplied ?? false);
     return DashCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -179,27 +189,19 @@ class _SyncCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 24),
-          Tooltip(
-            message: p == null
-                ? 'Needs the node API'
-                : fractionMeaning(
-                    p,
-                    snapshotApplied: b?.snapshotApplied ?? false,
-                  ),
-            child: Text(
-              fraction == null ? '—' : formatPercent1(fraction),
-              style: DashText.big(context),
-            ),
+          Text(
+            fraction == null ? '—' : formatPercent1(fraction),
+            style: DashText.big(context),
           ),
+          // What the percentage counts, said on screen, not only in a
+          // tooltip.
+          Text(meaning, style: DashText.body(context)),
           const SizedBox(height: 16),
           if (fraction != null && p != null)
             DashBar(
               fraction: fraction,
               color: live ? t.successDot : t.warning,
-              label: fractionMeaning(
-                p,
-                snapshotApplied: b?.snapshotApplied ?? false,
-              ),
+              label: meaning,
             )
           else
             const SizedBox(height: 12),
@@ -243,7 +245,8 @@ class BackfillCard extends ConsumerWidget {
     final status = ref.watch(nodeControllerProvider);
     final b = ref.watch(verificationBreakdownProvider);
     final snapshot = settings.snapshotHeight;
-    final (state, text) = !settings.usesAssumeUtreexo || snapshot == 0
+    final applies = settings.usesAssumeUtreexo && snapshot > 0;
+    final (state, text) = !applies
         ? (
             'Not needed',
             settings.syncMethod == SyncMethod.swiftSync
@@ -271,9 +274,9 @@ class BackfillCard extends ConsumerWidget {
             'Running',
             'Validating historical blocks (0 to ${formatInt(snapshot)}) in '
                 'the background to improve security over time. Floresta '
-                '0.9.1 does not report how far it has got.',
+                'does not report how far it has got.',
           );
-    final tag = !settings.usesAssumeUtreexo || snapshot == 0
+    final tag = !applies
         ? const DashTag('Mode: not needed', large: true)
         : settings.backfill
         ? const DashTag(
@@ -282,9 +285,11 @@ class BackfillCard extends ConsumerWidget {
             large: true,
           )
         : const DashTag('Mode: OFF', large: true);
+    // Backfill is its own process, not a later stage of the sync above.
     const help =
-        'Backfill allows you to use the wallet immediately while full '
-        'validation happens later.';
+        'Backfill is separate from sync. It only re-checks the history this '
+        'node accepted from the Utreexo snapshot; the node and your wallets '
+        'work while it runs.';
 
     return DashCard(
       child: Column(
@@ -295,7 +300,7 @@ class BackfillCard extends ConsumerWidget {
             title: detailed
                 ? 'Background Backfill${state == 'Running' ? ' Active' : ''}'
                 : 'Backfill',
-            subtitle: detailed
+            subtitle: detailed && applies
                 ? 'Validating historical blocks in the background to improve '
                       'security over time.'
                 : null,
@@ -306,8 +311,8 @@ class BackfillCard extends ConsumerWidget {
           const SizedBox(height: 8),
           Text(text, style: DashText.body(context)),
           if (detailed) const SizedBox(height: 8) else const Spacer(),
-          const DashDivider(),
-          const DashHelpBox(help),
+          // Only where there is snapshot history to re-check.
+          if (applies) ...[const DashDivider(), const DashHelpBox(help)],
         ],
       ),
     );
@@ -349,8 +354,16 @@ class _PeersCard extends ConsumerWidget {
             asset: DashIcons.peers,
             title: 'Network Peers',
             trailing: DashTag(
-              counts == null ? 'No data' : '${counts.total} Connected',
-              tone: counts == null ? DashTone.neutral : DashTone.info,
+              switch (counts?.total) {
+                null => 'No data',
+                0 => 'No peers',
+                final n => '$n Connected',
+              },
+              tone: switch (counts?.total) {
+                null => DashTone.neutral,
+                0 => DashTone.warning,
+                _ => DashTone.info,
+              },
               large: true,
             ),
           ),
@@ -381,6 +394,9 @@ class _PeersCard extends ConsumerWidget {
   }
 }
 
+/// Service states: Disabled (never turned on), Enabled (configured, node
+/// not running), Checking, Ready (answering, with its endpoint) or an
+/// error. An endpoint is shown only once something answers there.
 class _ServicesCard extends ConsumerWidget {
   const _ServicesCard();
 
@@ -395,7 +411,8 @@ class _ServicesCard extends ConsumerWidget {
       ElectrumCheck.unreachable => ('Not answering', DashTone.warning),
       ElectrumCheck.wrongNetwork => ('Wrong network', DashTone.danger),
       ElectrumCheck.unknown when up => ('Checking', DashTone.neutral),
-      ElectrumCheck.unknown => ('Off', DashTone.disabled),
+      // Configured, but nothing listens while the node is down.
+      ElectrumCheck.unknown => ('Enabled', DashTone.disabled),
     };
     return DashCard(
       child: Column(
@@ -410,21 +427,21 @@ class _ServicesCard extends ConsumerWidget {
           const SizedBox(height: 8),
           DashServiceRow(
             name: 'Wallet-Watch',
-            status: up ? 'Ready' : 'Off',
+            status: up ? 'Ready' : 'Enabled',
             tone: up ? DashTone.success : DashTone.disabled,
           ),
           const SizedBox(height: 8),
           // Always loopback and unauthenticated; never exposed.
           DashServiceRow(
             name: 'RPC (local only)',
-            status: up ? '127.0.0.1:${settings.effectiveRpcPort}' : 'Off',
+            status: up ? '127.0.0.1:${settings.effectiveRpcPort}' : 'Enabled',
             tone: up ? DashTone.neutral : DashTone.disabled,
           ),
           const SizedBox(height: 8),
           // This app never enables florestad's metrics endpoint.
           const DashServiceRow(
             name: 'Metrics (Prometheus)',
-            status: 'Off',
+            status: 'Disabled',
             tone: DashTone.disabled,
           ),
           const Spacer(),
@@ -442,12 +459,19 @@ class _ServicesCard extends ConsumerWidget {
 }
 
 class CrashNotice extends StatelessWidget {
-  const CrashNotice(this.crashed, {super.key});
+  const CrashNotice(
+    this.crashed, {
+    super.key,
+    this.canRepairWalletStore = true,
+  });
   final ProcessCrashed crashed;
+
+  /// Off where the app does not own the node's files (the web build).
+  final bool canRepairWalletStore;
 
   @override
   Widget build(BuildContext context) {
-    if (crashed.looksLikeDamagedWalletStore) {
+    if (crashed.looksLikeDamagedWalletStore && canRepairWalletStore) {
       return const DamagedWalletStoreNotice();
     }
     final message = crashed.looksLikePortConflict
@@ -557,15 +581,27 @@ class StalledNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final utreexo =
-        status.peers?.where((p) => p.isReady && p.supportsUtreexo).length ?? 0;
-    final ready = status.peers?.where((p) => p.isReady).length ?? 0;
+    final readyPeers = status.peers?.where((p) => p.isReady).toList() ?? [];
+    final utreexo = readyPeers.where((p) => p.supportsUtreexo).length;
+    final ready = readyPeers.length;
+    final validated = status.chain?.validatedHeight ?? 0;
+    final tip = readiness.peerTip;
+    final archive = readyPeers.where((p) => p.servesUtreexoHistory).length;
+    final needArchive =
+        tip != null &&
+        needsUtreexoArchive(
+          validatedHeight: validated,
+          tip: tip,
+          snapshotHeight: readiness.snapshotHeight,
+        );
     return Notice(
       tone: Tone.danger,
       title: 'The node is not making progress',
       message:
           'Heights have not changed for ${formatDuration(idle)}. '
-          '${readiness.missingUtreexoPeers
+          '${needArchive && archive < minUtreexoPeers
+              ? archiveNeededText(behind: tip - validated, archive: archive)
+              : readiness.missingUtreexoPeers
               ? 'Floresta needs at least $minUtreexoPeers peers that serve Utreexo proofs to verify new blocks, and has $utreexo right now. Floresta\'s own list of such peers is out of date, so this app also looks for them and adds the ones it can verify (see Sync). Progress depends on how many such peers are online, not on your setup.'
               : ready == 0
               ? 'It has no connected peers: check your internet connection or firewall.'
@@ -573,3 +609,16 @@ class StalledNotice extends StatelessWidget {
     );
   }
 }
+
+/// Why a node far behind waits, and what helps: older blocks need Utreexo
+/// archive peers ([needsUtreexoArchive]), which are rare.
+String archiveNeededText({required int behind, required int archive}) =>
+    'Floresta is about ${formatInt(behind)} blocks behind the network. '
+    'Proofs for blocks older than about two days ($limitedPeerDepth blocks) '
+    'come only from Utreexo archive peers, and few are online: it has '
+    '$archive of the $minUtreexoPeers it wants. Other Utreexo peers keep '
+    'only recent blocks, so Floresta drops each one after two minutes '
+    'without an answer. This app adds the archive peers it knows of and can '
+    'reach (see Sync). If none answers, add one in Peers → Add Peer: '
+    'Bitnodes (bitnodes.io) lists nodes with the Utreexo archive service. '
+    'Restarting the node does not help.';

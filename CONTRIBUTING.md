@@ -37,6 +37,10 @@ Rules the code follows:
   - `core` imports no feature;
   - a feature uses another feature's domain or providers, never its data classes.
 - **Pure logic goes in `domain`** as plain functions, with unit tests. There are no pass-through use-case classes.
+- **The engine stays free of Flutter**, so it can also run headless (the planned Umbrel version):
+  - this covers `domain`, `data`, `core` and the `*_controller.dart` / `*_provider(s).dart` files in `presentation`;
+  - they import `package:riverpod`, not `flutter_riverpod`, and store settings through `PreferencesStore`, not `SharedPreferences`;
+  - `test/architecture/headless_engine_test.dart` fails, showing the import chain, if Flutter creeps in.
 
 ## Things that need extra care
 
@@ -65,9 +69,51 @@ Rules the code follows:
 - Tests never use real private keys, seed phrases, mainnet funds or real wallet data.
 - Tests against real nodes are opt-in, use regtest or signet and temporary folders, and are skipped unless their environment variable is set (see each file's header).
 
+## Commit messages
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+
+```text
+<type>(<scope>): <summary>
+
+<body: what changes and why, wrapped at 72 columns>
+
+<footer: BREAKING CHANGE: …, Fixes #123>
+```
+
+- **Type** (required):
+  - `feat`: a new capability for users;
+  - `fix`: a bug fix;
+  - `docs`: documentation only;
+  - `refactor`: no change in behaviour;
+  - `perf`;
+  - `test`;
+  - `build`: build scripts, packaging, Docker, dependencies;
+  - `ci`;
+  - `chore`.
+- **Scope** (optional): the area the commit touches.
+  - App features: `node`, `sync`, `peers`, `wallet`, `electrum`, `console`, `onboarding`, `settings`.
+  - Install, update and release: `installer`, `updater`, `release`.
+  - Shared code and platforms: `core`, `server`, `web`, `docker`, `umbrel`, `macos`, `linux`, `windows`.
+- **Summary:**
+  - imperative mood and lower case ("add", not "Added" or "Adds");
+  - no trailing period;
+  - at most 72 characters.
+- **Body:** explain the reason and anything a reviewer cannot see in the diff. Leave it out when the summary says it all.
+- **Breaking changes:** mark them with `!` after the type or scope (`feat(server)!: …`) and a `BREAKING CHANGE:` footer that says what users or packagers must do.
+- **One logical change per commit.** Formatting, renames and behaviour changes go in separate commits.
+
+Examples:
+
+```text
+fix(sync): show no percentage while headers download without peers
+feat(umbrel): add a community app store for the server image
+build(docker): pin the florestad artifacts by sha256
+```
+
 ## Pull requests
 
-- Keep each pull request to one change, and describe what it does and how you checked it.
+- Keep each pull request to one change, and describe what it does and how you checked it. Give it a title in the same form as a commit summary, since a squash merge uses it as the commit message.
 - Note anything you could not verify, such as an untested platform or a step not run against a real node.
 - Update `README.md` or `CHANGELOG.md` when user-visible behaviour changes.
 
