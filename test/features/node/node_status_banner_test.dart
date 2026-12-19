@@ -11,12 +11,14 @@ String _message(
   String label, {
   NodeStatus status = const NodeStatus(process: ProcessIdle()),
   bool existing = false,
+  bool stopsNodeOnExit = true,
 }) => bannerMessage(
   short: (label: label, caption: null, tone: Tone.neutral),
   readiness: const NodeReadiness(ReadinessStage.stopped),
   status: status,
   useExistingNode: existing,
   rpcPort: 8332,
+  stopsNodeOnExit: stopsNodeOnExit,
 );
 
 void main() {
@@ -158,6 +160,67 @@ void main() {
         swiftSync: const SwiftSyncProgress(phase: SwiftSyncPhase.finished),
       );
       expect(stopMessage(done), contains('Sync progress is kept'));
+    });
+  });
+
+  // Closing the last window quits the desktop app, and quitting stops the
+  // node it runs: the Syncing banner, right above the progress bar, says so
+  // instead of suggesting the sync goes on in the background.
+  group('Syncing banner and closing the app', () {
+    const keepOpen = 'Keep this window open';
+    final running = NodeStatus(
+      process: ProcessRunning(42, DateTime(2026, 12, 19)),
+    );
+
+    test('with a node this app runs, closing the window stops it', () {
+      final message = _message('Syncing', status: running);
+      expect(message, contains(keepOpen));
+      expect(message, contains('closing it or quitting stops the node'));
+      expect(message, contains('sync resumes where it stopped'));
+      expect(message, isNot(contains('background')));
+    });
+
+    test('a node adopted from an earlier session is stopped the same way', () {
+      final adopted = NodeStatus(
+        process: ProcessAdopted(321, DateTime(2026, 12, 19)),
+      );
+      expect(_message('Syncing', status: adopted), contains(keepOpen));
+    });
+
+    test('during Swift Sync, it says Swift Sync starts again from block 0', () {
+      final swift = running.copyWith(
+        swiftSync: const SwiftSyncProgress(phase: SwiftSyncPhase.running),
+      );
+      final message = _message('Syncing', status: swift);
+      expect(message, contains(keepOpen));
+      expect(message, contains('Swift Sync starts again from block 0'));
+      expect(message, isNot(contains('resumes where it stopped')));
+    });
+
+    test('the web build keeps the server node running: no warning', () {
+      final message = _message(
+        'Syncing',
+        status: running,
+        stopsNodeOnExit: false,
+      );
+      expect(message, isNot(contains(keepOpen)));
+      expect(message, contains('leave it running in the background'));
+    });
+
+    test('a node outside this app keeps running: no warning', () {
+      // Idle process, as for a node someone else started.
+      expect(_message('Syncing'), isNot(contains(keepOpen)));
+      expect(_message('Syncing', existing: true), isNot(contains(keepOpen)));
+    });
+
+    test('only the Syncing banner carries the warning', () {
+      for (final other in ['Synced', 'Stalled', 'Starting', 'Stopping']) {
+        expect(
+          _message(other, status: running),
+          isNot(contains(keepOpen)),
+          reason: other,
+        );
+      }
     });
   });
 }
