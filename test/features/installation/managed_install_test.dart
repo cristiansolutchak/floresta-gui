@@ -20,10 +20,12 @@ import 'package:floresta_gui/features/installation/data/release_source.dart';
 import 'package:floresta_gui/features/installation/data/release_trust_store.dart';
 import 'package:floresta_gui/features/installation/data/signed_manifest.dart';
 import 'package:floresta_gui/features/installation/data/version_probe.dart';
+import 'package:floresta_gui/features/installation/domain/floresta_version.dart';
 import 'package:floresta_gui/features/installation/domain/installation.dart';
 import 'package:floresta_gui/features/installation/domain/installer.dart';
 import 'package:floresta_gui/features/installation/domain/release_manifest.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fpdart/fpdart.dart' show Either;
 
 import '../../helpers/local_artifact_server.dart';
 
@@ -469,12 +471,13 @@ void main() {
     ManagedInstaller installer({
       ArtifactDownloader? downloader,
       HostOsVersion? hostOsVersion,
+      VersionProbe? probe,
     }) => ManagedInstaller(
       hostOsVersion: hostOsVersion,
       paths: paths,
       source: source(),
       downloader: downloader ?? ArtifactDownloader(retryDelay: Duration.zero),
-      probe: VersionProbe(),
+      probe: probe ?? VersionProbe(),
       store: store,
       trust: ReleaseTrustStore(paths),
     );
@@ -596,6 +599,104 @@ void main() {
         );
       },
     );
+
+    // An install that never ends leaves the screen on its last step; these
+    // fail by timeout instead of hanging the suite.
+    Future<List<InstallProgress>> run([ManagedInstaller? using]) =>
+        (using ?? installer())
+            .install(_platform)
+            .toList()
+            .timeout(const Duration(seconds: 20));
+
+    // Runs [body] with [dir] read-only, so nothing in it can be deleted (as
+    // Windows refuses for a running florestad.exe).
+    Future<T> readOnly<T>(String dir, Future<T> Function() body) async {
+      Process.runSync('chmod', ['555', dir]);
+      try {
+        return await body();
+      } finally {
+        Process.runSync('chmod', ['755', dir]);
+      }
+    }
+
+    // Regression (rc.1 on a Windows PC, 2026-12-19): an exception in the
+    // install step escaped, so the progress stream never closed and the
+    // screen stayed on "Install" for good.
+    test('a file error in the install step ends it with a reason', () async {
+      publish('0.9.1');
+      File(paths.versions.path)
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('a file where the versions folder goes');
+      final states = await run();
+      final failed = states.last as InstallFailed;
+      expect(failed.stage, InstallStage.install);
+      expect(failed.cancelled, isFalse);
+      expect(failed.reason, startsWith('Floresta could not be installed: '));
+      expect(failed.reason, contains(paths.versions.path));
+      expect(failed.recovery, contains('Try again'));
+      expect((await store.read()).toNullable(), isNull);
+    });
+
+    test(
+      'keeps an intact copy of the same build that cannot be replaced',
+      () async {
+        // A reset or deleted app data can leave this build's folder behind,
+        // still in use. Without its record, the next install tried to
+        // replace it and failed (and, before the fix above, hung).
+        publish('0.9.1');
+        final first = (await run()).last as InstallCompleted;
+        paths.currentPointer.deleteSync();
+        final states = await readOnly(
+          File(first.executablePath).parent.path,
+          run,
+        );
+        final done = states.last as InstallCompleted;
+        expect(done.executablePath, first.executablePath);
+        expect(
+          states.whereType<InstallVerifying>(),
+          hasLength(1),
+          reason: 'the release is still downloaded and verified',
+        );
+        final record = (await store.read()).toNullable()!;
+        expect(record.path, first.executablePath);
+        expect(await store.isIntact(record), isTrue);
+        expect(paths.staging.listSync().whereType<Directory>(), isEmpty);
+      },
+    );
+
+    test(
+      'an old version that cannot be removed does not fail the install',
+      () async {
+        publish('0.9.0');
+        final oldest = (await run()).last as InstallCompleted;
+        publish('0.9.1');
+        await run();
+        publish('0.9.2');
+        // 0.9.0 is pruned now; a florestad still running from it cannot be.
+        final states = await readOnly(
+          File(oldest.executablePath).parent.path,
+          run,
+        );
+        expect(states.last, isA<InstallCompleted>());
+        expect((await store.read()).toNullable()!.version, '0.9.2');
+      },
+    );
+
+    test('Cancel during verification installs nothing', () async {
+      publish('0.9.1');
+      late final ManagedInstaller cancelling;
+      cancelling = installer(probe: _OnProbe(() => cancelling.cancel()));
+      final states = await run(cancelling);
+      final failed = states.last as InstallFailed;
+      expect(failed.cancelled, isTrue);
+      expect(failed.stage, InstallStage.verify);
+      expect(states.whereType<InstallInstalling>(), isEmpty);
+      expect((await store.read()).toNullable(), isNull);
+      expect(
+        paths.versions.existsSync() ? paths.versions.listSync() : const [],
+        isEmpty,
+      );
+    });
 
     test('nothing is installed when the manifest signature is wrong', () async {
       publish('0.9.1');
@@ -856,4 +957,16 @@ void main() {
       },
     );
   });
+}
+
+/// Runs [onProbe] when the installer checks the downloaded program.
+class _OnProbe extends VersionProbe {
+  _OnProbe(this.onProbe);
+  final void Function() onProbe;
+
+  @override
+  Future<Either<Failure, FlorestaVersion>> probe(String executable) {
+    onProbe();
+    return super.probe(executable);
+  }
 }

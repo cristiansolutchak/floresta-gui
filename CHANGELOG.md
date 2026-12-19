@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Windows and Linux:** opening the app while it is already open (a pinned taskbar icon, a shortcut, or the program again) now brings the open window forward. It used to open a second window, and both windows controlled the same node. A minimized window is restored. macOS already worked this way.
+- **Installing Floresta:** when a file step failed, the install stayed on its last step for good, on Windows even after reopening the app. Now it stops with the reason and offers Try again. On Windows it waits up to 20 seconds for a file that an antivirus or a running program has open. It also keeps a copy of the same build already in place (for example one still running after a reset) instead of replacing it. An old version that is still in use no longer makes the install fail.
+- **Cancel** now works in every install step, and shows "Cancelling…" as soon as you press it. A cancelled check offers Try again instead of Resume download.
 
 ## v0.0.1-rc.1 (2026-12-19), release candidate
 
