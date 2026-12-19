@@ -4,7 +4,7 @@
 
 A desktop app for running and managing a [Floresta](https://github.com/getfloresta/Floresta) Bitcoin node without the terminal. It installs `florestad` from signed builds, guides setup, starts and stops the node, shows sync, peers and logs, and follows watch-only wallets.
 
-> **Status: release candidate (v0.0.1-rc.1).** Downloads are on the [Releases](https://github.com/cristiansolutchak/floresta-gui/releases) page; see [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
+> **Status: release candidate (v0.0.1-rc.1).** Downloads are on the [Releases](https://github.com/cristiansolutchak/floresta-gui/releases) page, and [INSTALL.md](INSTALL.md) shows how to install them on macOS, Linux, Windows and Umbrel; see [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
 
 ## Screenshots
 
@@ -89,6 +89,8 @@ On Windows: `tool\windows\build_app.ps1 production`, then `tool\windows\package_
 **Development release server.** `tool/release/dev_release.sh` serves a locally built `florestad`, signed with a development key, on `127.0.0.1:8787`. A build made with `config/release/development.json` installs from it. Create that file from `development.example.json`.
 
 ## Installing a packaged build
+
+Step by step for every platform, with checksums, the first start, updates and removal: [INSTALL.md](INSTALL.md). In short:
 
 - **macOS:** open the `.dmg` and drag Floresta to Applications. The app is not yet signed with an Apple Developer ID, so the first launch needs System Settings → Privacy & Security → **Open Anyway**.
 - **Linux:** run `sudo apt install ./floresta-gui_<version>_<arch>.deb`. Alternatively, unpack the `.tar.gz` into a folder you own and run `floresta-gui/floresta_gui`; that copy updates itself.
