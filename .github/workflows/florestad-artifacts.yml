@@ -54,12 +54,24 @@ jobs:
       matrix:
         include:
           - { arch: arm64, runner: macos-15, target: aarch64-apple-darwin }
-          # Native Intel runner, so the --version probe runs on real x86_64.
-          - { arch: x64, runner: macos-15-intel, target: x86_64-apple-darwin }
+          # Cross-built on Apple Silicon, as the published v0.10.0 was; the
+          # script's --version probe runs it under Rosetta 2. The Intel
+          # runner stopped working: Homebrew ships no bottles for macOS
+          # Intel any more ("Tier 3"), so `brew install` built boost, gnupg
+          # and their dependencies from source for 89 minutes and failed
+          # (run 50491632877, 2026-12-19), and GitHub drops Intel macOS
+          # runners in 2027.
+          - { arch: x64, runner: macos-15, target: x86_64-apple-darwin }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rosetta 2
+        if: matrix.arch == 'x64'
+        run: |
+          arch -x86_64 /usr/bin/true 2>/dev/null ||
+            sudo softwareupdate --install-rosetta --agree-to-license
+          arch -x86_64 /usr/bin/true
       - name: Build tools
         run: |
           # The current boost: florestad v0.10.0's libbitcoinkernel-sys 0.4.0
