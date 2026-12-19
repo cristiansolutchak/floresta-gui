@@ -94,8 +94,8 @@ class _RescanNotice extends ConsumerWidget {
             title: 'Rescan running in the background',
             message:
                 'Started at ${TimeOfDay.fromDateTime(r.startedAt!).format(context)}. '
-                'Floresta 0.9.1 does not report its progress; transactions '
-                'appear as they are found.',
+                'Floresta does not report its progress; transactions appear '
+                'as they are found.',
           )
         : null;
     if (notice == null) return const SizedBox.shrink();

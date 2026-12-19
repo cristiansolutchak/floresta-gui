@@ -46,8 +46,8 @@ abstract final class SyncMethodLabels {
     SyncMethod.swiftSync when !network.supportsSwiftSync =>
       'No hints are published for ${network.label}.',
     SyncMethod.swiftSync when binarySupportsSwiftSync == false =>
-      'The installed Floresta was built without Swift Sync (it is not in '
-          'v0.9.1).',
+      'The installed Floresta was built without Swift Sync (added in '
+          'v0.10.0).',
     SyncMethod.fastStart when network.assumeUtreexoHeight == 0 =>
       'Floresta has no built-in chain state for ${network.label}.',
     _ => null,

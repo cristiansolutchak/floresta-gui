@@ -342,8 +342,8 @@ class _WalletBirthdayField extends StatelessWidget {
       start == null
           ? 'Floresta downloads block filters for the whole chain.'
           : 'Floresta downloads block filters from block ${formatInt(start)}. '
-                'Transactions before it are not found. Floresta 0.9.1 applies '
-                'this only before its first filter download, so set it before '
+                'Transactions before it are not found. Floresta applies this '
+                'only before its first filter download, so set it before '
                 'syncing.',
       style: context.text.bodySmall,
     );

@@ -566,7 +566,7 @@ class _DetailsCard extends ConsumerWidget {
               DashDetailRow(
                 'Automatic restarts',
                 '${search.restarts.length}: Floresta had all headers but did '
-                    'not start verifying (a known Floresta 0.9.1 stall)',
+                    'not start verifying (a known Floresta stall)',
               ),
             if (status.disk case final disk?)
               DashDetailRow(
@@ -591,8 +591,8 @@ class _DetailsCard extends ConsumerWidget {
                 'Accepted from snapshot',
                 'Blocks 0 to ${formatInt(b.acceptedUpTo)}: the Utreexo state '
                     'built into Floresta, not yet re-checked here. Floresta '
-                    're-checks it in the background; version 0.9.1 does not '
-                    'report that progress.',
+                    're-checks it in the background and does not report that '
+                    'progress.',
               )
             else if (b != null && b.snapshotHeight > 0 && b.verifiedByNode == 0)
               DashDetailRow(

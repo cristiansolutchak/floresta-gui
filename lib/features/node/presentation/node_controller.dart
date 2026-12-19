@@ -393,7 +393,8 @@ class NodeController extends Notifier<NodeStatus> {
             title: 'This Floresta has no Swift Sync',
             message:
                 'Swift Sync is selected, but the installed florestad was '
-                'built without it (it is not in v0.9.1). Started like this, '
+                'built without it (Swift Sync needs Floresta v0.10.0 or '
+                'later). Started like this, '
                 'the node would validate every block with Utreexo proofs.',
             recovery:
                 'Choose Fast Start or Full validation in Settings, or '

@@ -449,7 +449,7 @@ class BuildFromSource extends ConsumerWidget {
         ],
         const CommandBlock(
           'git clone https://github.com/getfloresta/Floresta.git && '
-          'cd Floresta && git checkout v0.9.1',
+          'cd Floresta && git checkout v0.10.0',
         ),
         const SizedBox(height: 6),
         const CommandBlock('cargo install --path ./bin/florestad --locked'),

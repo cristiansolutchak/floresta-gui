@@ -215,9 +215,6 @@ String uncheckedPeerText(int behind) =>
   _ => (p.state, DashTone.neutral),
 };
 
-String _capitalize(String s) =>
-    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
-
 class _PeerGrid extends StatelessWidget {
   const _PeerGrid(this.peers);
   final List<Peer> peers;
@@ -315,7 +312,7 @@ class _PeerCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  cell('Kind', _capitalize(peer.kind)),
+                  cell('Kind', peer.kindLabel),
                   VerticalDivider(width: 1, color: t.border),
                   cell('Direction', peer.inbound ? 'In' : 'Out'),
                 ],
@@ -391,7 +388,7 @@ class _PeerTable extends StatelessWidget {
             children: [
               cell(p.address, mono: true),
               cell(p.inbound ? 'In' : 'Out'),
-              cell(_capitalize(p.kind)),
+              cell(p.kindLabel),
               () {
                 final (label, tone) = _state(p);
                 return cell(label, color: tone.colors(context).fg);
