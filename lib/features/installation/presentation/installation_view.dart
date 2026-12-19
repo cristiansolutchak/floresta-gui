@@ -96,6 +96,9 @@ class _SetupCard extends ConsumerWidget {
     final installer = ref.watch(installerProvider);
     final supported = installer?.supports(platform) ?? false;
     final install = ref.read(installControllerProvider.notifier);
+    final cancelling = ref.watch(
+      installControllerProvider.select((r) => r.cancelling),
+    );
     final source = ref.watch(releaseSourceProvider);
     final devSource = source != null && isLoopbackUrl(source.manifestUrl);
     final rpcPort = ref.watch(
@@ -186,13 +189,20 @@ class _SetupCard extends ConsumerWidget {
         ),
       ],
       Installing() => [
-        OutlinedButton(onPressed: install.cancel, child: const Text('Cancel')),
+        OutlinedButton(
+          onPressed: cancelling ? null : install.cancel,
+          child: Text(cancelling ? 'Cancelling…' : 'Cancel'),
+        ),
       ],
       InstallFailedState(:final failure, :final automaticInstall) => [
         if (automaticInstall)
           FilledButton(
             onPressed: supported ? install.start : null,
-            child: Text(failure.cancelled ? 'Resume download' : 'Try again'),
+            child: Text(
+              failure.cancelled && failure.stage == InstallStage.download
+                  ? 'Resume download'
+                  : 'Try again',
+            ),
           ),
       ],
       Unusable() => [

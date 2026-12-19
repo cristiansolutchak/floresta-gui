@@ -18,13 +18,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Upstream release tag (for example v0.9.1)
+        description: Upstream release tag (for example v0.10.0)
         required: true
-        default: v0.9.1
+        default: v0.10.0
       commit:
         description: Full commit sha the tag must point to (from upstream's release page)
         required: true
-        default: bc2db8d07e72651f9981ce589c5688f4d575dc7a
+        default: cff054c5d5eca0d703198ca5f3007c9edc7af664
 
 permissions:
   contents: read
@@ -54,15 +54,30 @@ jobs:
       matrix:
         include:
           - { arch: arm64, runner: macos-15, target: aarch64-apple-darwin }
-          # Native Intel runner, so the --version probe runs on real x86_64.
-          - { arch: x64, runner: macos-15-intel, target: x86_64-apple-darwin }
+          # Cross-built on Apple Silicon, as the published v0.10.0 was; the
+          # script's --version probe runs it under Rosetta 2. The Intel
+          # runner stopped working: Homebrew ships no bottles for macOS
+          # Intel any more ("Tier 3"), so `brew install` built boost, gnupg
+          # and their dependencies from source for 89 minutes and failed
+          # (run 50491632877, 2026-12-19), and GitHub drops Intel macOS
+          # runners in 2027.
+          - { arch: x64, runner: macos-15, target: x86_64-apple-darwin }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Rosetta 2
+        if: matrix.arch == 'x64'
+        run: |
+          arch -x86_64 /usr/bin/true 2>/dev/null ||
+            sudo softwareupdate --install-rosetta --agree-to-license
+          arch -x86_64 /usr/bin/true
       - name: Build tools
         run: |
-          brew install boost@1.85 gnupg
+          # The current boost: florestad v0.10.0's libbitcoinkernel-sys 0.4.0
+          # builds with it, and Homebrew disabled boost@1.85 on 2026-04-05
+          # (only v0.9.x needed it; build_florestad_artifact.sh checks).
+          brew install boost gnupg
           command -v cmake >/dev/null || brew install cmake
           command -v rustup >/dev/null ||
             curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none

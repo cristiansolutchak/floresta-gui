@@ -477,6 +477,27 @@ void main() {
     expect(find.text('View Peers'), findsOneWidget);
   });
 
+  testWidgets('while this app runs the syncing node, the banner says closing '
+      'the window stops it', (tester) async {
+    final h = _Harness()
+      ..rpc.info = Right(RpcModels.blockchainInfo(signetAfterSnapshot));
+    await h.pump(tester, network: 'signet');
+    h.manager.emit(ProcessRunning(9, DateTime(2026)));
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Your node is synchronizing'), findsOneWidget);
+    expect(
+      find.textContaining(
+        'Keep this window open: closing it or quitting stops the node',
+      ),
+      findsOne,
+    );
+    expect(
+      find.textContaining('leave it running in the background'),
+      findsNothing,
+    );
+  });
+
   testWidgets('header bar: title left, status and actions at the right edge', (
     tester,
   ) async {

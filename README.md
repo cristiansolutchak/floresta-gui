@@ -4,7 +4,7 @@
 
 A desktop app for running and managing a [Floresta](https://github.com/getfloresta/Floresta) Bitcoin node without the terminal. It installs `florestad` from signed builds, guides setup, starts and stops the node, shows sync, peers and logs, and follows watch-only wallets.
 
-> **Status: release candidate (v0.0.1-rc.1).** Downloads are on the [Releases](https://github.com/cristiansolutchak/floresta-gui/releases) page, and [INSTALL.md](INSTALL.md) shows how to install them on macOS, Linux, Windows and Umbrel; see [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
+> **Status: release candidate (v0.0.1-rc.2).** Downloads are on the [Releases](https://github.com/cristiansolutchak/floresta-gui/releases) page, and [INSTALL.md](INSTALL.md) shows how to install them on macOS, Linux, Windows and Umbrel; see [CHANGELOG.md](CHANGELOG.md) for what is in it and the known issues.
 
 ## Screenshots
 
@@ -51,7 +51,7 @@ The screens are rendered from the app with sample data ([`test/readme_screenshot
 |---|---|
 | macOS 11+ (Apple Silicon and Intel) | Tested on Apple Silicon; Intel builds tested under Rosetta only. |
 | Linux arm64 and x64 (glibc 2.34+) | Tested in Debian 12 containers. Other distributions are untested. |
-| Windows 10+ x64 | Built, packaged and opened on a Windows Server 2022 CI runner, where the integration tests install and run `florestad` v0.10.0. Not yet tried on a Windows 10 or 11 PC. No in-app updates. |
+| Windows 10+ x64 | Built, packaged and opened on a Windows Server 2022 CI runner, where the integration tests install and run `florestad` v0.10.0. Tried on a Windows PC with the rc.2 fixes: the app installs `florestad`, and opening it again brings the open window forward. No in-app updates. |
 | Docker (linux/amd64, linux/arm64) | Image run with Docker on both; not yet tried on an Umbrel device. |
 
 The `florestad` builds the app installs are Floresta `v0.10.0` (tag `cff054c`), which includes Swift Sync. They are published, with their build records, in [floresta-gui-release](https://github.com/cristiansolutchak/floresta-gui-release).
