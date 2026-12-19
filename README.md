@@ -111,7 +111,9 @@ The image is also published for linux/amd64 and linux/arm64 as `ghcr.io/cristian
 
 ### Umbrel
 
-`packaging/umbrel` holds an Umbrel community app store with one app: the published image behind Umbrel's app proxy, which adds Umbrel's login, with the node's data in the app's data folder. It has **not been tried on an Umbrel device yet**. Umbrel adds a community store from a Git repository's URL, and its [template](https://github.com/getumbrel/umbrel-community-app-store) keeps `umbrel-app-store.yml` at the repository's root. To try it, copy the contents of `packaging/umbrel` into a repository of your own and add that repository's URL in Umbrel's App Store.
+This repository is also an Umbrel community app store. In umbrelOS, open the App Store, go to Community App Stores, add `https://github.com/cristiansolutchak/floresta-gui` and install **Floresta**. It runs the published image behind Umbrel's app proxy, which adds Umbrel's login, and keeps the node's data in the app's data folder.
+
+umbrelOS reads the store from the default branch: `umbrel-app-store.yml` and the app in [`floresta/`](floresta). The store was checked with umbrelOS's own manifest code and the app run the way umbrelOS runs apps (its network, container name, data folder and gateway settings), but it has not been tried on an Umbrel device yet.
 
 ## Tests
 
